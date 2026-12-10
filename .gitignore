@@ -2,6 +2,7 @@
 __pycache__/
 *.py[oc]
 build/
+!desktop/build/
 dist/
 wheels/
 *.egg-info
@@ -36,6 +37,7 @@ artifacts/
 .taste-skill/
 .schemathesis/
 assets/
+!.github/assets/
 # The supplied unchanged Onshape export exceeds common Git hosting limits.
 frontend/public/models/robot/robot.onshape.gltf
 

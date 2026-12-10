@@ -1,0 +1,12 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" role="img" aria-label="Debrief">
+  <title>Debrief</title>
+  <rect width="64" height="64" rx="15" fill="#0b0b0d"/>
+  <g stroke-linejoin="round" stroke-linecap="round">
+    <path d="M27 22 41 30 27 38 13 30Z" fill="#ffffff" fill-opacity=".16" stroke="#f4f4f5" stroke-width="2.6"/>
+    <path d="M13 30 27 38V53L13 45Z" fill="#ffffff" fill-opacity=".07" stroke="#f4f4f5" stroke-width="2.6"/>
+    <path d="M27 38 41 30V45L27 53Z" stroke="#f4f4f5" stroke-width="2.6"/>
+    <path d="M41 30 46.5 21.5" stroke="#5b8cff" stroke-width="2.6"/>
+  </g>
+  <circle cx="49" cy="17" r="8.5" fill="#3b6ff5" stroke="#0b0b0d" stroke-width="2.5"/>
+  <circle cx="49" cy="17" r="2.6" fill="#ffffff"/>
+</svg>
