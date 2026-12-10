@@ -3,6 +3,8 @@
 import ipaddress
 import socket
 import sys
+import threading
+import time
 from datetime import UTC, datetime, timedelta
 
 import pytest
@@ -60,6 +62,22 @@ def test_only_private_network_addresses_are_offered():
     for value in headset_tls.lan_addresses():
         address = ipaddress.ip_address(value)
         assert address.is_private and not address.is_loopback and not address.is_link_local
+
+
+def test_a_slow_name_lookup_does_not_hold_up_headset_access(monkeypatch):
+    released = threading.Event()
+
+    def stuck(*_args, **_kwargs):
+        released.wait(5)
+        raise OSError("no answer")
+
+    monkeypatch.setattr(headset_tls.socket, "getaddrinfo", stuck)
+    started = time.monotonic()
+    try:
+        headset_tls.lan_addresses()
+        assert time.monotonic() - started < 2
+    finally:
+        released.set()
 
 
 @pytest.fixture

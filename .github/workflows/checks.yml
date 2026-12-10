@@ -50,7 +50,7 @@ jobs:
         run: |
           npm run generate:api --prefix frontend
           git diff --exit-code -- frontend/src/generated/api.d.ts
-      - run: uv run pytest
+      - run: uv run pytest --durations=10
       - run: uv run ruff check
       - run: uv run ruff format --check
       - run: npm test --prefix frontend

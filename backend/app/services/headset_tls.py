@@ -8,6 +8,7 @@ import hashlib
 import ipaddress
 import os
 import socket
+from concurrent.futures import ThreadPoolExecutor
 from datetime import UTC, datetime, timedelta
 from pathlib import Path
 
@@ -18,6 +19,18 @@ from cryptography.x509.oid import ExtendedKeyUsageOID, NameOID
 
 VALID_DAYS = 365
 RENEW_BEFORE_DAYS = 30
+# Some Macs take many seconds to look up their own name, so that lookup only gets a moment.
+HOSTNAME_SECONDS = 0.5
+_hostname_lookup = ThreadPoolExecutor(max_workers=1, thread_name_prefix="hostname-lookup")
+
+
+def _hostname_addresses() -> list[str]:
+    try:
+        return [
+            info[4][0] for info in socket.getaddrinfo(socket.gethostname(), None, socket.AF_INET)
+        ]
+    except OSError:
+        return []
 
 
 def lan_addresses() -> list[str]:
@@ -31,10 +44,8 @@ def lan_addresses() -> list[str]:
     except OSError:
         pass
     try:
-        found.extend(
-            info[4][0] for info in socket.getaddrinfo(socket.gethostname(), None, socket.AF_INET)
-        )
-    except OSError:
+        found.extend(_hostname_lookup.submit(_hostname_addresses).result(HOSTNAME_SECONDS))
+    except TimeoutError:
         pass
     private: list[str] = []
     for value in found:

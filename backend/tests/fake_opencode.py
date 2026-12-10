@@ -16,6 +16,7 @@ unsupported, for what generating text does for that provider.
 import base64
 import json
 import os
+import socketserver
 import sys
 import uuid
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
@@ -313,6 +314,13 @@ class Handler(BaseHTTPRequestHandler):
     do_GET = do_POST = do_DELETE = handle_any
 
 
-server = ThreadingHTTPServer(("127.0.0.1", port), Handler)
+class Server(ThreadingHTTPServer):
+    def server_bind(self):
+        # HTTPServer looks up its own name, which can stall for many seconds on some Macs.
+        socketserver.TCPServer.server_bind(self)
+        self.server_name, self.server_port = self.server_address[:2]
+
+
+server = Server(("127.0.0.1", port), Handler)
 print(f"opencode server listening on http://127.0.0.1:{port}", flush=True)
 server.serve_forever()
