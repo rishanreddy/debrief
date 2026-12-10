@@ -54,8 +54,11 @@ test('a clean installation supports real selection, keyboard controls, inspectio
   await expect.poll(cameraPosition).not.toEqual(initial);
   await settledCamera(page);
   await page.keyboard.press('r');
-  const back = await settledCamera(page);
-  back.forEach((value, index) => expect(value).toBeCloseTo(initial[index] ?? NaN, 2));
+  // A slow software renderer can pause mid-glide, so wait for the camera to arrive, not just to stop.
+  await expect.poll(async () => {
+    const now = (await cameraPosition()) ?? [];
+    return now.length === initial.length && now.every((value, index) => Math.abs(value - (initial[index] ?? NaN)) < 0.005);
+  }, { message: 'Reset should return the camera to where it started', timeout: 10_000 }).toBe(true);
 
   await page.getByRole('button', { name: 'Intake motorIntake', exact: true }).click();
   await page.getByRole('button', { name: 'Isolate selection', exact: true }).click();

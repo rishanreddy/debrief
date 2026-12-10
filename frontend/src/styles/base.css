@@ -36,8 +36,9 @@ h4 { font-size: 0.9375rem; font-weight: 600; line-height: 1.35; }
 strong { font-weight: 600; }
 small { font-size: 0.8125rem; }
 code, pre { font-family: var(--font-mono); font-size: 0.8125rem; }
-a { color: var(--primary); text-underline-offset: 3px; }
-a:hover { color: var(--primary-hover); }
+/* Buttons rendered as links keep their own colour. */
+a:not([data-slot='button']) { color: var(--primary); text-underline-offset: 3px; }
+a:not([data-slot='button']):hover { color: var(--primary-hover); }
 [hidden] { display: none !important; }
 main:focus { outline: none; }
 

@@ -1,11 +1,46 @@
-# Debrief
+<p align="center">
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset=".github/assets/banner-dark.png">
+    <img alt="Debrief: see what went wrong in your FRC robot's log, pinned to the part on your own CAD." src=".github/assets/banner-light.png" width="880">
+  </picture>
+</p>
 
-Find what went wrong in an FRC robot's Driver Station log and see it on your robot's own CAD,
-on a computer or in a Meta Quest headset.
+<p align="center">
+  <a href="https://github.com/rishanreddy/debrief/releases/latest"><img alt="Latest release" src="https://img.shields.io/github/v/release/rishanreddy/debrief?style=flat-square&color=3b6ff5&label=release"></a>
+  <a href="https://github.com/rishanreddy/debrief/actions/workflows/checks.yml"><img alt="Checks" src="https://img.shields.io/github/actions/workflow/status/rishanreddy/debrief/checks.yml?branch=main&style=flat-square&label=checks"></a>
+  <img alt="macOS, Windows, Linux" src="https://img.shields.io/badge/macOS%20%C2%B7%20Windows%20%C2%B7%20Linux-18181b?style=flat-square">
+  <img alt="Meta Quest" src="https://img.shields.io/badge/Meta%20Quest-WebXR-18181b?style=flat-square">
+</p>
+
+<p align="center">
+  <a href="#install"><b>Install</b></a> ·
+  <a href="#use-it"><b>Use it</b></a> ·
+  <a href="#headset"><b>Headset</b></a> ·
+  <a href="#your-data"><b>Your data</b></a> ·
+  <a href="#development"><b>Development</b></a>
+</p>
+
+<br>
+
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset=".github/assets/report-dark.webp">
+  <img alt="A Debrief report: numbered findings beside the robot, with the selected part marked on the CAD." src=".github/assets/report-light.webp">
+</picture>
+
+<br><br>
+
+Debrief reads a Driver Station log and lists each possible problem it finds. For each one it shows
+what the log recorded, what might have caused it, what to check, and where that part sits on
+**your robot's own CAD**. You can review it on a computer or walk around it in a Meta Quest headset.
+
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset=".github/assets/flow-dark.png">
+  <img alt="Three steps: check a log, find it on the robot, review in VR." src=".github/assets/flow-light.png" width="880">
+</picture>
 
 ## Install
 
-Download the installer from the [latest release](https://github.com/rishanreddy/debrief/releases/latest):
+Download the installer from the [latest release](https://github.com/rishanreddy/debrief/releases/latest).
 
 | Computer | File |
 | --- | --- |
@@ -14,7 +49,7 @@ Download the installer from the [latest release](https://github.com/rishanreddy/
 | Windows | `Debrief-<version>-Setup.exe` |
 | Linux | `Debrief-<version>.AppImage` |
 
-The app is not code-signed, so the first launch asks once:
+The app is not code-signed, so you have to allow it once on first launch:
 
 - **Mac:** drag Debrief to Applications, right-click it and choose **Open**. If macOS still
   refuses, run `xattr -dr com.apple.quarantine "/Applications/Debrief.app"`.
@@ -24,24 +59,45 @@ Windows and Linux update themselves. On a Mac, Debrief tells you when a new vers
 
 ## Use it
 
-1. **Connect AI** (optional): OpenCode, ChatGPT, OpenRouter, an API key, or Ollama on this
-   computer. Without AI, Debrief still runs its basic checks.
-2. **Add your robot:** upload the original `.glb`, or the `.gltf` export folder. Debrief asks
-   only what the part names leave unclear, such as which part is the roboRIO.
-3. **Review a log:** drop a `.dsevents` or `.wpilog` file. Each issue shows what was recorded,
-   possible causes, what to check, and where on the robot to look.
-4. **Use a headset** (optional): choose **Turn on headset access**, open the address shown in
-   Quest Browser on the same Wi-Fi, and enter the code.
+<img align="right" width="420" alt="The Debrief home screen with a log drop zone and saved logs." src=".github/assets/home-light.webp#gh-light-mode-only"><img align="right" width="420" alt="The Debrief home screen with a log drop zone and saved logs." src=".github/assets/home-dark.webp#gh-dark-mode-only">
+
+1. **Connect AI** (optional). Choose OpenCode, ChatGPT, OpenRouter, an API key, or Ollama on
+   this computer. Debrief still runs its basic checks without AI.
+2. **Add your robot.** Upload the original `.glb`, or the `.gltf` export folder. Debrief asks
+   only about parts whose names leave it unclear, such as which part is the roboRIO.
+3. **Check a log.** Drop in a `.dsevents` or `.wpilog` file. Each issue gets a number, and the
+   same number marks the part to check on the robot.
+4. **Review again** at any time, or delete a saved log you no longer need.
+
+<br clear="right">
+
+## Headset
+
+You don't install anything on the Quest. Debrief runs in **Quest Browser**, which is built into
+the headset, and uses WebXR for the VR view.
+
+1. On the computer, open **Review in VR** and choose **Turn on headset access**. This step
+   unlocks after you add your robot model and check a log.
+2. Put the Quest on the same Wi-Fi network and open the `https://` address Debrief shows in
+   Quest Browser.
+3. The browser warns once that the connection is not private, because Debrief makes its own
+   certificate for your network. Continue to the address anyway.
+4. Enter the one-time pairing code, choose a report, and select **Enter VR**.
+
+If the page will not load at all, allow Debrief through the computer's firewall. If you see the
+certificate warning, the headset has reached Debrief. Turn headset access off when you're done.
 
 ## Your data
 
-Logs, CAD, and reports stay on this computer. AI keys are kept in the system keychain. A
-connected AI receives decoded log readings, part names, and your optional robot description;
-original files never leave the computer. CAD is never converted or simplified.
+Logs, CAD and reports stay on your computer, and AI keys are stored in the system keychain. If
+you connect an AI service, it receives the decoded log readings, part names and your optional
+robot description, but never the original files. Debrief never converts or simplifies your CAD.
 
 ## Development
 
-Requires [uv](https://docs.astral.sh/uv/) and Node.js 22.12 or later.
+You need [uv](https://docs.astral.sh/uv/) and Node.js 22.12 or later. The stack is React,
+TypeScript and three.js/A-Frame for the app, FastAPI and Pydantic AI for the server, and
+Electron for the desktop shell.
 
 ```sh
 uv sync && npm ci --prefix frontend
@@ -60,9 +116,15 @@ npm run generate:api --prefix frontend
 
 # Desktop app
 npm ci --prefix desktop
-npm start --prefix desktop     # run the window against the source
-npm run package --prefix desktop   # build the installer into desktop/release/
+npm start --prefix desktop          # run the window against the source
+npm run package --prefix desktop    # build the installer into desktop/release/
 ```
 
-To release, set the version in `desktop/package.json` and push a matching tag such as `v1.0.1`.
-GitHub Actions tests it, builds every installer, and attaches them to a draft release.
+To release, set the version in `desktop/package.json` and push a matching tag, such as `v1.0.1`.
+GitHub Actions runs the tests, builds every installer, and attaches them to a draft release.
+
+<br>
+
+<p align="center">
+  <img src=".github/assets/logo.svg" width="40" alt="Debrief">
+</p>

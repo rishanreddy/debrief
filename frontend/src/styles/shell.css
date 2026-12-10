@@ -13,7 +13,7 @@
 .brand-home { flex: none; margin-block-end: 16px; padding: 6px 8px; border: 0; border-radius: var(--radius-control); background: transparent; color: inherit; text-align: start; }
 .brand-home:hover { background: var(--shell-hover); }
 .brand { display: flex; align-items: center; gap: 10px; }
-.brand-symbol { width: 22px; height: 22px; color: currentColor; }
+.brand-symbol { width: 26px; height: 26px; color: currentColor; }
 .brand-symbol svg { display: block; width: 100%; height: 100%; }
 .brand span { font-size: 1rem; font-weight: 600; line-height: 1; letter-spacing: -0.015em; white-space: nowrap; }
 .brand strong { font-weight: 600; color: var(--muted-foreground); }
