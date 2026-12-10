@@ -11,6 +11,11 @@ export function cadName<T>(node: HierarchyNode<T>): string {
   return typeof original === 'string' && original.trim() ? original : node.name || 'Unnamed node';
 }
 
+/** The name a person reads. CAD exports wrap each part in an "occurrence of" group; paths keep it. */
+export function partLabel(name: string): string {
+  return name.replace(/^occurrence of\s+/i, '') || name;
+}
+
 // Paths encode slashes in part names. Duplicate sibling names get a local occurrence
 // suffix, not a global mesh index. Renaming/reordering ambiguous CAD nodes needs remapping.
 export function indexHierarchy<T extends HierarchyNode<T>>(root: T): Map<T, string> {

@@ -1,9 +1,9 @@
 import type { Entity, Scene } from 'aframe';
 import type { Mesh, Object3D } from 'three';
 import { z } from 'zod';
-import { componentSeverity, type DemoScenario, type DiagnosticReport } from '../types/diagnostics';
+import { componentSeverity, type DemoScenario, type SceneReport } from '../types/diagnostics';
 import { componentMapSchema, modelCatalogSchema, type ComponentMap, type ConnectionState, type ModelKind,
-  type ModelState, type NodeInfo, type SelectedObject, type XRState, type InspectionState, type RenderStats } from '../types/viewer';
+  type ModelState, type NodeInfo, type SelectedObject, type XRState, type InspectionState, type RenderStats, type SelectionAnchor } from '../types/viewer';
 import { cadName, indexHierarchy, resolveMapping } from './mapping';
 import { mappingStorageKey, readMappingPreference, scopeComponentMap } from './mappingPreferences';
 import { DesktopOrbit } from './DesktopOrbit';
@@ -16,6 +16,12 @@ import { cadMetadataPlugin, cadOwner } from './cad/metadata';
 import { PartRenderer, type VisualState } from './cad/PartRenderer';
 import { InspectionVisibility } from './inspection';
 import { ModelManipulator } from './vr/ModelManipulator';
+import { SelectionHighlight, meshBounds } from './SelectionHighlight';
+import { FrameSampler } from './questCheck';
+import { contextMargin, exceedsQuestBudget, nearbyItems, type Bounds } from './nearby';
+import type { QuestCheckInput } from '../types/headset';
+import type { ViewInfo } from './VRDiagnosticPanel';
+import type { ModelSource, VRLibrary, VRWorkspaceStatus } from '../types/vr';
 
 interface SceneCallbacks {
   onModelState: (state: ModelState) => void;
@@ -28,15 +34,27 @@ interface SceneCallbacks {
   onFault: (id: string) => void;
   onInspection: (state: InspectionState) => void;
   onPerformance: (stats: RenderStats) => void;
+  onSelectionAnchor: (point: SelectionAnchor) => void;
+  onQuestCheck: (check: QuestCheckInput) => Promise<void>;
+  onReport: (id: string) => void;
+  onPractice: () => void;
+  onRefreshReports: () => void;
+  onRetryWorkspace: () => void;
 }
+const PREFERRED_HZ = 72;
 const pickedSchema = z.object({ object: z.instanceof(THREE.Object3D) });
 const actionSchema = z.object({ action: z.string() });
 const performanceSchema = z.object({ fps: z.number(), calls: z.number(), triangles: z.number(), immersive: z.boolean() });
+const frameSchema = z.object({ delta: z.number().finite().nonnegative() });
+let cadLoadSequence = 0;
 
 export class RobotSceneController {
   readonly scene: Scene;
   private readonly abort = new AbortController();
   private readonly robotAnchor: Entity;
+  private readonly workspace: Entity;
+  private readonly floor: Entity;
+  private stageTone: 'light' | 'dark' = 'dark';
   private readonly fit: Entity;
   private readonly camera: Entity;
   private readonly vrPanel: VRDiagnosticPanel;
@@ -58,30 +76,51 @@ export class RobotSceneController {
   private mappedMeshes = new Map<string, Mesh[]>();
   private memberships = new Map<Object3D, string[]>();
   private readonly highlights = new MaterialHighlights();
-  private readonly outlines = new THREE.Group();
+  private readonly selectionHighlight = new SelectionHighlight(THREE, STATE_COLORS.selected);
+  private readonly selectionCenter = new THREE.Vector3();
+  private readonly projectedCenter = new THREE.Vector3();
+  private readonly selectionBounds = new THREE.Box3();
+  private readonly projectedCorner = new THREE.Vector3();
+  private readonly projection = new THREE.Matrix4();
+  private hasSelectionCenter = false;
   private selection: SelectedObject | null = null;
   private selectedMeshes: Mesh[] = [];
-  private report: DiagnosticReport | null = null;
+  private report: SceneReport | null = null;
   private scenarios: DemoScenario[] = [];
   private connection: ConnectionState = 'connecting';
   private busy = true;
   private diagnosticsKey = '';
   private modelCenter = new THREE.Vector3(0, 0.85, -2.25);
+  private modelRadius = 1.5;
   private modelKind: ModelKind = 'cad';
   private loadEpoch = 0;
   private destroyed = false;
   private xrAvailable = false;
   private readonly resizeObserver: ResizeObserver;
+  private viewMode: 'nearby' | 'whole' = 'whole';
+  private modelTriangles = 0;
+  private heavyModel = false;
+  private wholeBounds: Bounds | null = null;
+  private nearbyShown = 0;
+  private modelBounds = new Map<Mesh, Bounds>();
+  private sampler: FrameSampler | null = null;
+  private measurementReportId: string | null = null;
+  private refreshHz: number | null = null;
+  private lastStats: RenderStats | null = null;
+  private loadStarted = 0;
+  private loadSeconds: number | null = null;
+  private sourceEpoch = 0;
+  private workspaceReady = true;
 
-  constructor(host: HTMLDivElement, private callbacks: SceneCallbacks) {
+  constructor(host: HTMLDivElement, private callbacks: SceneCallbacks, private source?: ModelSource) {
     registerInteractions();
     this.scene = document.createElement('a-scene');
     this.scene.setAttribute('embedded', '');
     this.scene.setAttribute('xr-mode-ui', 'enabled: false');
     this.scene.setAttribute('device-orientation-permission-ui', 'enabled: false');
     this.scene.setAttribute('loading-screen', 'enabled: false');
-    this.scene.setAttribute('renderer', 'antialias: true; colorManagement: true; precision: medium; highRefreshRate: false; foveationLevel: 1; maxCanvasWidth: 2048; maxCanvasHeight: 2048');
-    this.scene.setAttribute('background', 'color: #101b29');
+    // The canvas is clear on a computer, so the page's stage colour shows through in either theme.
+    this.scene.setAttribute('renderer', 'alpha: true; antialias: true; colorManagement: true; precision: medium; highRefreshRate: false; foveationLevel: 1; maxCanvasWidth: 2048; maxCanvasHeight: 2048');
     this.scene.setAttribute('webxr', 'referenceSpaceType: local-floor; optionalFeatures: bounded-floor');
     this.scene.setAttribute('gltf-model', 'dracoDecoderPath: /vendor/draco/; basisTranscoderPath: /vendor/basis/; meshoptDecoderPath: /vendor/meshopt/meshopt_decoder.js');
     this.scene.setAttribute('keyboard-shortcuts', 'enterVR: false');
@@ -89,19 +128,22 @@ export class RobotSceneController {
     entity({ light: 'type: ambient; intensity: 1.5; color: #b9cfeb' }, this.scene);
     entity({ light: 'type: directional; intensity: 2.3; color: #fff1da', position: '2 5 3' }, this.scene);
     entity({ light: 'type: directional; intensity: 1.1; color: #8dc7e5', position: '-4 2 -4' }, this.scene);
-    const workspace = entity({}, this.scene);
-    const grid = new THREE.GridHelper(12, 24, '#314963', '#1d3044');
-    grid.position.set(0, 0, -2.25); workspace.setObject3D('grid', grid);
-    entity({ geometry: 'primitive: cylinder; radius: 1.38; height: 0.045; segmentsRadial: 64',
-      material: 'color: #1b2d40; roughness: 0.85; metalness: 0.25', position: '0 0.025 -2.25' }, this.scene);
+    this.workspace = entity({}, this.scene);
+    this.floor = entity({ geometry: 'primitive: cylinder; radius: 1.38; height: 0.045; segmentsRadial: 64',
+      material: 'roughness: 0.85; metalness: 0.1', position: '0 0.025 -2.25' }, this.scene);
+    this.applyStageTone();
     const rig = entity({ id: 'camera-rig' }, this.scene);
     this.camera = entity({ camera: 'near: 0.02; far: 80; fov: 45',
       'look-controls': 'enabled: false; mouseEnabled: false; touchEnabled: false; magicWindowTrackingEnabled: false',
       'wasd-controls': 'enabled: false' }, rig);
     for (const hand of ['left', 'right']) {
-      entity({ id: `${hand}-controller`, 'laser-controls': `hand: ${hand}`,
-        raycaster: 'objects: .robot-interactable, .vr-interactable; enabled: false; far: 10; interval: 30; showLine: true; lineColor: #80c6e5',
+      // A-Frame would fetch controller models from its public CDN. The headset may be offline, and a
+      // page showing private robot data should not call out, so a small local marker stands in.
+      const pointer = entity({ id: `${hand}-controller`, 'laser-controls': `hand: ${hand}; model: false`,
+        raycaster: 'objects: .robot-interactable, .vr-interactable; enabled: false; far: 10; interval: 30; showLine: true; lineColor: #7aa2ff',
       }, rig);
+      entity({ geometry: 'primitive: cylinder; radius: 0.014; height: 0.1', rotation: '90 0 0', position: '0 0 0.04',
+        material: 'color: #dce8f2; shader: flat' }, pointer);
     }
     this.robotAnchor = entity({ id: 'robot-anchor', position: '0 0.06 -2.25', 'robo-frame-meter': '' }, this.scene);
     const left = rig.querySelector<Entity>('#left-controller');
@@ -119,10 +161,17 @@ export class RobotSceneController {
     listen(right, 'abuttondown', () => { if (this.scene.is('vr-mode') && this.scene.camera) this.vrPanel.recenter(this.scene.camera); }, { signal: this.abort.signal });
     this.fit = entity({}, this.robotAnchor);
     this.modelEntity = entity({ class: 'robot-interactable', 'robo-mesh-selection': '' }, this.fit);
-    this.robotAnchor.object3D.add(this.outlines);
+    this.robotAnchor.object3D.add(this.selectionHighlight.group);
     this.vrPanel = new VRDiagnosticPanel(this.scene);
     const signal = this.abort.signal;
-    listen(this.scene, 'robo-vr-tick', () => this.manipulator.tick(), { signal });
+    listen(this.scene, 'robo-frame', event => {
+      if (!(event instanceof CustomEvent)) return;
+      const result = frameSchema.safeParse(event.detail);
+      if (!result.success) return;
+      this.orbit?.update(result.data.delta);
+      this.manipulator.tick(); this.selectionHighlight.update(); this.publishSelectionAnchor();
+      if (this.sampler && !this.sampler.push(result.data.delta * 1000)) this.finishCheck();
+    }, { signal });
     listen(this.scene, 'robo-mesh-picked', event => {
       if (!(event instanceof CustomEvent)) return;
       const result = pickedSchema.safeParse(event.detail);
@@ -137,31 +186,43 @@ export class RobotSceneController {
       if (!(event instanceof CustomEvent)) return;
       const result = performanceSchema.safeParse(event.detail);
       if (result.success) {
+        this.lastStats = result.data;
         this.callbacks.onPerformance(result.data);
         this.vrPanel.setPerformance(result.data);
+        if (this.sampler) this.vrPanel.setCheck(`Headset check: ${Math.min(60, Math.floor(this.sampler.recordedSeconds))} of 60 s. Keep looking at the robot.`);
       }
     }, { signal });
     listen(this.scene, 'enter-vr', () => {
+      this.orbit?.update(0);
+      this.callbacks.onSelectionAnchor(null);
       // local-floor already supplies physical headset height through the XR pose.
       this.camera.object3D.position.set(0, 0, 0);
       this.camera.object3D.rotation.set(0, 0, 0);
       this.camera.object3D.updateMatrix();
       this.camera.setAttribute('look-controls', 'enabled', true);
       this.setControllerRaycasting(true);
+      this.startImmersive();
+      // A headset needs a solid world around the robot.
+      this.scene.setAttribute('background', 'color: #0e0e10');
+      this.applyStageTone(true);
       this.vrPanel.show(true); this.callbacks.onXRState({ kind: 'immersive' });
     }, { signal });
     listen(this.scene, 'exit-vr', () => {
+      this.finishCheck();
       this.manipulator.cancel();
       this.camera.setAttribute('look-controls', 'enabled', false);
       this.setControllerRaycasting(false);
       this.vrPanel.show(false);
+      this.scene.removeAttribute('background');
+      this.applyStageTone();
       queueMicrotask(() => {
         if (this.destroyed) return;
         this.camera.object3D.matrixAutoUpdate = true;
-        this.orbit?.reset(this.modelCenter);
+        this.orbit?.reset(this.modelCenter, { radius: this.modelRadius });
       });
       this.callbacks.onXRState(this.xrAvailable ? { kind: 'available' }
         : { kind: 'unavailable', reason: 'Immersive VR is unavailable in this browser.' });
+      this.drawHighlights();
     }, { signal });
     listen(this.scene, 'render-target-loaded', () => this.setupCanvas(), { signal });
     host.append(this.scene);
@@ -179,13 +240,13 @@ export class RobotSceneController {
     if (this.orbit || this.destroyed) return;
     this.orbit = new DesktopOrbit(this.camera, this.scene.canvas,
       () => !this.scene.is('vr-mode'), (x, y) => this.pick(x, y));
-    this.orbit.reset(this.modelCenter);
+    this.orbit.reset(this.modelCenter, { radius: this.modelRadius });
     this.applyRenderQuality();
     this.scene.canvas.setAttribute('aria-label', 'Interactive robot. Drag to rotate, scroll to zoom, click a part to inspect.');
     this.scene.canvas.setAttribute('tabindex', '0');
     this.scene.canvas.addEventListener('keydown', event => {
       if (event.key === 'Escape') this.clearSelection();
-      if (event.key === 'r' || event.key === 'R') this.reset();
+      if (event.key === 'r' || event.key === 'R') this.reset(true);
       if (event.key === '+' || event.key === '=') this.zoom(0.85);
       if (event.key === '-') this.zoom(1.15);
     }, { signal: this.abort.signal });
@@ -202,28 +263,81 @@ export class RobotSceneController {
   }
 
   private async initialize(): Promise<void> {
+    const epoch = ++this.sourceEpoch;
     try {
-      const response = await fetch(import.meta.env.VITE_COMPONENT_MAP_URL || '/models/component-map.json',
+      const response = await fetch(this.source?.mappingUrl || import.meta.env.VITE_COMPONENT_MAP_URL || '/models/component-map.json',
         { signal: this.abort.signal, cache: 'no-cache' });
       if (!response.ok) throw new Error(`HTTP ${response.status}`);
       const data: unknown = await response.json();
+      if (this.destroyed || epoch !== this.sourceEpoch) return;
       this.configuredMap = componentMapSchema.parse(data);
       this.map = this.configuredMap;
       if (this.destroyed) return;
-      const mode: string = import.meta.env.VITE_MODEL_MODE || 'auto';
+      const mode: string = this.source ? 'cad' : import.meta.env.VITE_MODEL_MODE || 'auto';
       if (!['auto', 'cad', 'placeholder'].includes(mode)) throw new Error('VITE_MODEL_MODE must be auto, cad, or placeholder');
       await this.loadModel(mode === 'placeholder' ? 'placeholder' : 'cad', mode === 'auto');
     } catch (error) {
-      if (!this.destroyed) this.callbacks.onModelState({ kind: 'error',
+      if (!this.destroyed && epoch === this.sourceEpoch) this.callbacks.onModelState({ kind: 'error',
         message: `Could not initialize model or component map. ${error instanceof Error ? error.message : 'Check asset paths.'}` });
     }
   }
 
+  /** Replace the original CAD without destroying the renderer or ending the XR session. */
+  /** Match the floor and grid to the page: drawing stock in light mode, a dark bench otherwise. */
+  setStageTone(tone: 'light' | 'dark'): void {
+    this.stageTone = tone;
+    if (!this.scene.is('vr-mode')) this.applyStageTone();
+  }
+
+  private applyStageTone(immersive = false): void {
+    const dark = immersive || this.stageTone === 'dark';
+    const grid = new THREE.GridHelper(12, 24, dark ? '#24242a' : '#d4d4d8', dark ? '#18181c' : '#ececef');
+    grid.position.set(0, 0, -2.25);
+    const previous = this.workspace.getObject3D('grid') as InstanceType<typeof THREE.GridHelper> | undefined;
+    this.workspace.setObject3D('grid', grid);
+    previous?.dispose();
+    this.floor.setAttribute('material', 'color', dark ? '#121214' : '#fbfbfc');
+  }
+
+  setSource(source: ModelSource | undefined): void {
+    if (this.source?.modelUrl === source?.modelUrl && this.source?.mappingUrl === source?.mappingUrl) return;
+    this.finishCheck();
+    this.manipulator.cancel();
+    ++this.loadEpoch;
+    this.source = source;
+    this.configuredMap = null;
+    this.map = null;
+    this.releaseModel();
+    this.callbacks.onModelState({ kind: 'loading', message: 'Opening this report\'s original robot model...' });
+    void this.initialize();
+  }
+
+  setLibrary(library: VRLibrary | undefined): void { this.vrPanel.setLibrary(library); }
+  setWorkspaceStatus(status: VRWorkspaceStatus | undefined): void {
+    const ready = status === undefined || status.kind === 'ready';
+    const wasReady = this.workspaceReady;
+    if (!ready && wasReady) this.finishCheck();
+    this.workspaceReady = ready;
+    this.robotAnchor.setAttribute('visible', ready);
+    this.vrPanel.setWorkspaceStatus(status ?? { kind: 'ready' });
+    if (ready && !wasReady && this.scene.is('vr-mode')) this.startImmersive();
+  }
+
+  /** Save the current report's measurement before React changes the report identity. */
+  prepareReportChange(): void {
+    this.finishCheck();
+    this.vrPanel.setTab('fault');
+    this.vrPanel.focusFinding(null);
+    this.clearSelection();
+    this.setDiagnostics(null, [], 'connecting', true);
+  }
+
   private releaseModel(): void {
-    this.highlights.dispose(); this.clearOutlines();
+    this.highlights.dispose(); this.selectionHighlight.clear(); this.hasSelectionCenter = false;
     this.partRenderer?.dispose(); this.partRenderer = null; this.owners.clear(); this.visibility.showAll();
     if (this.root) disposeObject(this.root);
     this.root = null; this.paths.clear(); this.meshes = []; this.mappedMeshes.clear(); this.memberships.clear();
+    this.modelBounds.clear(); this.wholeBounds = null; this.modelTriangles = 0; this.heavyModel = false; this.viewMode = 'whole';
     this.mappingKey = null;
     this.clearSelection();
     this.modelEntity.remove();
@@ -239,9 +353,10 @@ export class RobotSceneController {
     const epoch = ++this.loadEpoch;
     this.map = this.configuredMap;
     this.releaseModel(); this.modelKind = 'cad';
+    this.loadStarted = performance.now(); this.loadSeconds = null;
     this.callbacks.onModelState({ kind: 'loading', message: 'Loading robot CAD and its geometry. Large assemblies may take a moment.' });
     try {
-      const configuredUrl: string = import.meta.env.VITE_MODEL_URL?.trim() || '';
+      const configuredUrl: string = this.source?.modelUrl || import.meta.env.VITE_MODEL_URL?.trim() || '';
       let url = configuredUrl;
       if (!url) {
         const response = await fetch('/models/catalog.json', { signal: this.abort.signal, cache: 'no-cache' });
@@ -250,7 +365,7 @@ export class RobotSceneController {
         const catalog = modelCatalogSchema.parse(data);
         if (epoch !== this.loadEpoch || this.destroyed) return;
         if (catalog.kind === 'ambiguous') {
-          throw new Error(`Found ${catalog.candidates.length} CAD exports. Keep one .gltf or .glb in frontend/public/models/robot/, or set VITE_MODEL_URL in .env and restart Vite.`);
+          throw new Error(`Found ${catalog.candidates.length} CAD exports. Keep one .gltf or .glb in your robot folder.`);
         }
         if (catalog.kind === 'ready') url = catalog.url;
       }
@@ -261,9 +376,9 @@ export class RobotSceneController {
       }
       if (epoch !== this.loadEpoch || this.destroyed) return;
       if (missing) {
-        const message = 'No CAD model found. Put one .gltf or .glb and its resources in frontend/public/models/robot/.';
+        const message = 'No CAD model found. Add your original .gltf or .glb on the Robot logs page to view your robot.';
         if (!allowFallback) throw new Error(message);
-        this.callbacks.onNotice(`${message} Using the demonstration robot.`);
+        this.callbacks.onNotice(`${message} Using the practice robot for now.`);
         this.loadPlaceholder(); return;
       }
       this.modelUrl = url;
@@ -275,6 +390,7 @@ export class RobotSceneController {
     const element = this.modelEntity;
     const failedAssets: string[] = [];
     let completed = false;
+    let receivedModel = false;
     const errorMessage = () => failedAssets.length
       ? `Could not load CAD asset ${failedAssets[0]}. Keep every buffer and texture at its original relative path. Retry CAD or use the demo robot.`
       : `Could not load ${this.modelUrl}. Check the glTF, all relative .bin/texture files, and Draco assets. You can use the demo robot below.`;
@@ -286,6 +402,25 @@ export class RobotSceneController {
       const loader: unknown = component.loader;
       if (typeof loader !== 'object' || loader === null || !('manager' in loader)) return;
       const manager = new THREE.LoadingManager();
+      const cacheScope = `debrief-cad-${++cadLoadSequence}`;
+      const resources = new Set<string>();
+      manager.setURLModifier(value => {
+        // A-Frame enables Three's global cache. Give this load its own keys so
+        // a disposed bitmap or previous CAD cannot be reused by another load.
+        // Fragments do not change the HTTP request or the original CAD bytes.
+        const url = new URL(value, document.baseURI);
+        url.hash = cacheScope;
+        resources.add(url.href);
+        return url.href;
+      });
+      manager.onLoad = () => {
+        for (const url of resources) {
+          const image: unknown = THREE.Cache.get(`image-bitmap:${url}`);
+          if (!receivedModel && typeof ImageBitmap !== 'undefined' && image instanceof ImageBitmap) image.close();
+          for (const prefix of ['file:', 'image:', 'image-bitmap:']) THREE.Cache.remove(`${prefix}${url}`);
+        }
+        resources.clear();
+      };
       const progress = (url: string, loaded: number, total: number) => {
         if (completed || failedAssets.length || epoch !== this.loadEpoch || this.destroyed) return;
         this.callbacks.onModelState({ kind: 'loading', message: url.startsWith('data:')
@@ -311,6 +446,7 @@ export class RobotSceneController {
       completed = true;
       element.removeEventListener('model-error', onError);
       const root = element.getObject3D('mesh');
+      receivedModel = Boolean(root);
       if (epoch !== this.loadEpoch || this.destroyed) { if (root) disposeObject(root); return; }
       if (!root) { onError(); return; }
       if (failedAssets.length) {
@@ -333,7 +469,7 @@ export class RobotSceneController {
 
   private loadPlaceholder(): void {
     ++this.loadEpoch; this.releaseModel();
-    this.map = this.configuredMap;
+    this.map = this.configuredMap ? { ...this.configuredMap, cad_hierarchy_key: 'robodiag.placeholder.v1' } : null;
     const root = createPlaceholder();
     this.modelEntity.setObject3D('mesh', root);
     this.finishModel(root, 'placeholder');
@@ -342,9 +478,11 @@ export class RobotSceneController {
   private finishModel(root: Object3D, kind: ModelKind): void {
     if (!this.map) return;
     this.root = root; this.modelKind = kind;
+    if (kind === 'cad' && this.loadStarted) this.loadSeconds = Math.round((performance.now() - this.loadStarted) / 100) / 10;
     this.paths = indexHierarchy(root);
     this.meshes = [...this.paths.keys()].filter((object): object is Mesh => object instanceof THREE.Mesh);
     this.owners = new Map(this.meshes.map(mesh => [mesh, cadOwner(mesh)]));
+    this.modelTriangles = this.countTriangles(); this.modelBounds.clear(); this.wholeBounds = null; this.viewMode = 'whole';
     if (kind === 'cad') {
       const stablePaths = [...this.paths].filter(([object]) => object.userData.roboCADPrimitive !== true).map(([, path]) => path);
       this.hierarchyKey = mappingStorageKey('', stablePaths);
@@ -360,12 +498,14 @@ export class RobotSceneController {
     this.partRenderer = new PartRenderer(THREE, this.meshes, this.owners,
       kind === 'cad' && !root.animations.length && import.meta.env.VITE_CAD_BATCHING !== 'false');
     for (const proxy of this.partRenderer.proxies()) Reflect.set(proxy, 'el', this.modelEntity);
+    this.heavyModel = kind === 'cad' && exceedsQuestBudget(this.modelTriangles, this.partRenderer.fullDrawCalls);
     // A-Frame and desktop rays share the cached visible render targets. Returning
     // false tells Three r184 not to recurse through tens of thousands of CAD faces.
     root.raycast = (ray, hits) => {
       ray.intersectObjects(this.partRenderer?.pickTargets() ?? [], false, hits); return false;
     };
     this.reset(); this.refreshMapping();
+    if (this.scene.is('vr-mode')) this.startImmersive();
   }
 
   private normalizeOriginalModel(): boolean {
@@ -392,6 +532,8 @@ export class RobotSceneController {
     this.fit.object3D.scale.setScalar(scale);
     this.fit.object3D.position.set(-center.x * scale, -box.min.y * scale, -center.z * scale);
     this.modelCenter.set(0, size.y * scale / 2 + 0.06, -2.25);
+    // A robot is boxy, so the corners of its bounding box are farther out than the robot is.
+    this.modelRadius = Math.max(size.length() * scale / 2 * 0.8, 0.3);
     return true;
   }
 
@@ -404,6 +546,7 @@ export class RobotSceneController {
     const nodes: NodeInfo[] = [...this.paths].filter(([object]) => object.userData.roboCADPrimitive !== true)
       .map(([object, path]) => ({
       path, name: cadName(object), depth: path.split('/').length - 1,
+      sourceNodeId: typeof object.userData.roboCADNodeId === 'number' ? object.userData.roboCADNodeId : undefined,
       isMesh: this.partRenderer?.parts.has(object) ?? object instanceof THREE.Mesh, componentIds: this.memberships.get(object) ?? [],
     }));
     this.drawHighlights(); this.refreshPanel();
@@ -413,13 +556,13 @@ export class RobotSceneController {
       nodes: nodes.length, unmapped: this.map.components.filter(component => !this.mappedMeshes.get(component.id)?.length).map(component => component.id) });
   }
 
-  setComponentMap(map: ComponentMap): void {
-    if (this.modelKind !== 'cad' || !this.root || !this.mappingKey) return;
-    map = { ...map, cad_hierarchy_key: this.hierarchyKey };
+  setComponentMap(map: ComponentMap, { persist = true }: { persist?: boolean } = {}): void {
+    if (!this.root || this.modelKind === 'cad' && !this.mappingKey) return;
+    map = { ...map, cad_hierarchy_key: this.modelKind === 'cad' ? this.hierarchyKey : 'robodiag.placeholder.v1' };
     const orientationChanged = this.map?.model_rotation_degrees.some((value, index) => value !== map.model_rotation_degrees[index]);
     this.map = map;
     if (orientationChanged) { this.normalizeOriginalModel(); this.reset(); }
-    try { localStorage.setItem(this.mappingKey, JSON.stringify(map)); }
+    try { if (persist && this.modelKind === 'cad' && this.mappingKey) localStorage.setItem(this.mappingKey, JSON.stringify(map)); }
     catch { this.callbacks.onNotice('Mapping applied for this session. Browser storage is unavailable; download the mapping to keep it.'); }
     const selectedPath = this.selection?.path;
     this.selection = null; this.selectedMeshes = [];
@@ -449,7 +592,11 @@ export class RobotSceneController {
     if (hit) this.selectObject(hit.object); else this.clearSelection();
   }
 
+  /** Shows this finding in the VR panel, whether or not it has a part on the robot. */
+  showFinding(id: string | null): void { this.vrPanel.focusFinding(id); this.refreshPanel(); }
+
   private selectObject(object: Object3D): void {
+    this.vrPanel.focusFinding(null);
     object = this.partRenderer?.sourceObject(object) ?? object;
     object = this.owners.get(object) ?? object;
     const path = this.paths.get(object);
@@ -468,7 +615,7 @@ export class RobotSceneController {
   selectComponent(id: string, focus = false): void {
     const meshes = this.mappedMeshes.get(id) ?? [];
     const first = meshes[0];
-    if (!first) { this.callbacks.onNotice(`No CAD meshes are mapped to ${id}. Select a CAD node, then assign it in Team component setup below.`); return; }
+    if (!first) { this.clearSelection(); this.callbacks.onNotice(`No CAD meshes are mapped to ${id}. Select a CAD node, then assign it in Team component setup below.`); return; }
     // Explicit logical selection wins even when an assembly has nested component mappings.
     this.selectedMeshes = meshes;
     this.selection = { name: this.map?.components.find(component => component.id === id)?.name ?? id,
@@ -482,30 +629,38 @@ export class RobotSceneController {
     const object = [...this.paths].find(([, candidate]) => candidate === path)?.[0];
     if (object) this.selectObject(object);
   }
-  clearSelection(): void {
+  clearSelection({ restoreView = true }: { restoreView?: boolean } = {}): void {
+    if (restoreView && this.visibility.isolated) { this.visibility.showAll(); this.orbit?.restoreContext(); this.publishInspection(); }
     this.selection = null; this.selectedMeshes = []; this.callbacks.onSelection(null);
     this.drawHighlights(); this.refreshPanel();
   }
   focusSelection(): void {
     if (!this.selectedMeshes.length || this.scene.is('vr-mode')) return;
     const box = this.meshBounds(this.selectedMeshes);
+    if (box.isEmpty()) return;
     const center = box.getCenter(new THREE.Vector3());
     const size = box.getSize(new THREE.Vector3()).length();
-    this.orbit?.focus(center, Math.max(size * 2, 0.7));
+    // The whole robot is about 2 units across. Keep enough of it in view to show where the part is.
+    this.orbit?.focus(center, Math.max(size * 4, 1.6));
   }
-  reset(): void {
+  /** Frame the whole robot again. The view glides there when a person asked for it. */
+  reset(animate = false): void {
     this.manipulator.cancel();
     this.visibility.showAll(); this.publishInspection();
     this.robotAnchor.object3D.position.set(0, 0.06, -2.25);
     this.robotAnchor.object3D.rotation.set(0, 0, 0); this.robotAnchor.object3D.scale.setScalar(1);
-    this.orbit?.reset(this.modelCenter); this.drawHighlights();
+    this.orbit?.reset(this.modelCenter, { radius: this.modelRadius, animate }); this.drawHighlights();
   }
   view(view: 'front' | 'top' | 'perspective'): void { this.orbit?.view(view); }
   zoom(factor: number): void { this.orbit?.zoom(factor); }
 
-  isolateSelection(): void { this.visibility.isolate(this.selectedMeshes); this.drawHighlights(); this.publishInspection(); }
-  hideSelection(): void { this.visibility.hide(this.selectedMeshes); this.clearSelection(); this.publishInspection(); }
-  showAll(): void { this.visibility.showAll(); this.drawHighlights(); this.publishInspection(); }
+  isolateSelection({ focus = false }: { focus?: boolean } = {}): void {
+    this.visibility.isolate(this.selectedMeshes);
+    if (focus && !this.scene.is('vr-mode')) this.orbit?.inspect(this.meshBounds(this.selectedMeshes));
+    this.drawHighlights(); this.publishInspection();
+  }
+  hideSelection(): void { this.visibility.hide(this.selectedMeshes); this.clearSelection({ restoreView: false }); this.publishInspection(); }
+  showAll(): void { this.visibility.showAll(); this.orbit?.restoreContext(); this.drawHighlights(); this.publishInspection(); }
   setRenderQuality(quality: InspectionState['quality']): void { this.quality = quality; this.applyRenderQuality(); this.publishInspection(); }
   private applyRenderQuality(): void {
     this.scene.renderer?.setPixelRatio(Math.min(window.devicePixelRatio || 1, this.quality === 'balanced' ? 1.25 : 2));
@@ -515,7 +670,10 @@ export class RobotSceneController {
   }
   private revealSelected(): void {
     for (const mesh of this.selectedMeshes) this.visibility.hidden.delete(mesh);
-    if (this.visibility.isolated) this.visibility.isolate(this.selectedMeshes);
+    if (this.visibility.isolated) {
+      this.visibility.isolate(this.selectedMeshes);
+      if (this.orbit?.inspectingPart && !this.scene.is('vr-mode')) this.orbit.inspect(this.meshBounds(this.selectedMeshes));
+    }
     this.publishInspection();
   }
   private publishInspection(): void {
@@ -523,38 +681,47 @@ export class RobotSceneController {
     this.callbacks.onInspection(state); this.vrPanel.setInspection(state);
   }
 
-  setDiagnostics(report: DiagnosticReport | null, scenarios: DemoScenario[], connection: ConnectionState, busy: boolean): void {
+  setDiagnostics(report: SceneReport | null, scenarios: DemoScenario[], connection: ConnectionState, busy: boolean): void {
     const key = JSON.stringify([report, scenarios, connection, busy]);
     if (key === this.diagnosticsKey) return;
     this.diagnosticsKey = key;
+    const changedReport = this.report?.id !== report?.id;
+    if (changedReport) this.finishCheck();
     this.report = report; this.scenarios = scenarios; this.connection = connection; this.busy = busy;
     this.drawHighlights(); this.refreshPanel();
+    if (changedReport && report && this.root && this.scene.is('vr-mode')) this.startImmersive();
   }
   private meshBounds(meshes: Mesh[]) {
-    this.scene.object3D.updateMatrixWorld(true);
-    const box = new THREE.Box3();
-    for (const mesh of meshes) {
-      if (!mesh.geometry.boundingBox) mesh.geometry.computeBoundingBox();
-      if (mesh.geometry.boundingBox) box.union(mesh.geometry.boundingBox.clone().applyMatrix4(mesh.matrixWorld));
-    }
-    return box;
+    return meshBounds(THREE, meshes);
   }
-  private clearOutlines(): void {
-    for (const helper of [...this.outlines.children]) { disposeObject(helper); this.outlines.remove(helper); }
-  }
-  private outline(meshes: Mesh[], color: string): void {
-    if (!meshes.length) return;
-    const visible = meshes.filter(mesh => !this.visibility.hidden.has(mesh) && (!this.visibility.isolated || this.visibility.isolated.has(mesh)));
-    if (!visible.length) return;
-    const box = this.meshBounds(visible).applyMatrix4(this.robotAnchor.object3D.matrixWorld.clone().invert()).expandByScalar(0.01);
-    const helper = new THREE.Box3Helper(box, new THREE.Color(color));
-    for (const material of Array.isArray(helper.material) ? helper.material : [helper.material]) {
-      material.depthTest = false; material.transparent = true; material.opacity = 0.85;
+  private publishSelectionAnchor(): void {
+    const camera = this.scene.camera;
+    const canvas = this.scene.canvas;
+    if (!camera || !canvas || !this.hasSelectionCenter || this.scene.is('vr-mode')) {
+      this.callbacks.onSelectionAnchor(null); return;
     }
-    this.outlines.add(helper);
+    camera.updateWorldMatrix(true, false);
+    this.projectedCenter.copy(this.selectionCenter).applyMatrix4(this.robotAnchor.object3D.matrixWorld).project(camera);
+    const { x, y, z } = this.projectedCenter;
+    const visible = Number.isFinite(x) && Number.isFinite(y) && z >= -1 && z <= 1 && Math.abs(x) < 0.96 && Math.abs(y) < 0.92;
+    if (!visible) { this.callbacks.onSelectionAnchor(null); return; }
+    const width = canvas.clientWidth; const height = canvas.clientHeight;
+    const centerX = (x + 1) * width / 2; const centerY = (1 - y) * height / 2;
+    let left = centerX; let right = centerX; let top = centerY; let bottom = centerY;
+    this.projection.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse).multiply(this.robotAnchor.object3D.matrixWorld);
+    for (let corner = 0; corner < 8; corner++) {
+      this.projectedCorner.set(corner & 1 ? this.selectionBounds.max.x : this.selectionBounds.min.x,
+        corner & 2 ? this.selectionBounds.max.y : this.selectionBounds.min.y,
+        corner & 4 ? this.selectionBounds.max.z : this.selectionBounds.min.z).applyMatrix4(this.projection);
+      if (!Number.isFinite(this.projectedCorner.x) || !Number.isFinite(this.projectedCorner.y)
+        || this.projectedCorner.z < -1 || this.projectedCorner.z > 1) continue;
+      const px = THREE.MathUtils.clamp((this.projectedCorner.x + 1) * width / 2, -width, width * 2);
+      const py = THREE.MathUtils.clamp((1 - this.projectedCorner.y) * height / 2, -height, height * 2);
+      left = Math.min(left, px); right = Math.max(right, px); top = Math.min(top, py); bottom = Math.max(bottom, py);
+    }
+    this.callbacks.onSelectionAnchor({ x: centerX, y: centerY, rect: { left, top, width: right - left, height: bottom - top } });
   }
   private drawHighlights(): void {
-    this.clearOutlines();
     const selected = new Set(this.selectedMeshes);
     const states = new Map<Mesh, VisualState>();
     const byComponent = new Map(this.map?.components.map(component => [component.id, componentSeverity(this.report?.findings ?? [], component.id)]));
@@ -563,27 +730,47 @@ export class RobotSceneController {
       const severities = ids.map(id => byComponent.get(id));
       const severity = severities.includes('critical') ? 'critical' : severities.includes('warning') ? 'warning'
         : severities.includes('info') ? 'info' : null;
-      states.set(mesh, severity ?? (selected.has(mesh) ? 'selected' : null));
+      states.set(mesh, selected.has(mesh) ? 'selected' : severity);
     }
-    this.partRenderer?.update(states, this.visibility.isolated, this.visibility.hidden, (mesh, state) => this.highlights.apply(mesh, state));
-    for (const finding of this.report?.findings ?? []) {
-      this.outline(this.mappedMeshes.get(finding.component_id) ?? [], STATE_COLORS[finding.severity]);
+    this.partRenderer?.update(states, this.visibility.isolated ?? this.nearbyParts(), this.visibility.hidden, (mesh, state) => this.highlights.apply(mesh, state));
+    const targets = this.partRenderer?.selectionTargets(selected) ?? [];
+    this.selectionHighlight.setSeeThrough(this.visibility.isolated === null);
+    this.selectionHighlight.set(targets);
+    const bounds = this.meshBounds(targets);
+    this.hasSelectionCenter = !bounds.isEmpty();
+    if (this.hasSelectionCenter) {
+      bounds.getCenter(this.selectionCenter);
+      this.robotAnchor.object3D.worldToLocal(this.selectionCenter);
+      this.selectionBounds.copy(bounds).applyMatrix4(this.robotAnchor.object3D.matrixWorld.clone().invert());
     }
-    if (this.selection) this.outline(this.selectedMeshes, STATE_COLORS.selected);
+    this.publishSelectionAnchor();
   }
   private refreshPanel(): void {
+    this.vrPanel.setView(this.viewInfo());
     this.vrPanel.update(this.report, this.selection, this.map?.components ?? [], this.scenarios, this.connection, this.busy);
   }
   private handleAction(action: string): void {
+    if (this.vrPanel.handleAction(action)) return;
     if (action.startsWith('panel:')) { this.vrPanel.setTab(action.slice(6)); return; }
+    if (action.startsWith('report:')) { this.callbacks.onReport(action.slice(7)); return; }
     if (action.startsWith('scenario:')) { if (!this.busy) this.callbacks.onScenario(action.slice(9)); return; }
-    if (action.startsWith('fault:')) { this.callbacks.onFault(action.slice(6)); return; }
+    if (action.startsWith('fault:')) { this.showFinding(action.slice(6)); this.callbacks.onFault(action.slice(6)); return; }
     switch (action) {
-      case 'reset-view': this.reset(); break;
+      case 'practice-robot': this.callbacks.onPractice(); return;
+      case 'refresh-reports': this.callbacks.onRefreshReports(); return;
+      case 'retry-workspace': this.callbacks.onRetryWorkspace(); return;
+      case 'reset-view': this.reset(true); break;
       case 'clear-selection': this.clearSelection(); break;
       case 'isolate-selection': this.isolateSelection(); break;
       case 'hide-selection': this.hideSelection(); break;
       case 'show-all': this.showAll(); break;
+      case 'view-nearby': case 'view-whole':
+        if (action === 'view-nearby' && !this.selectedMeshes.length) {
+          this.vrPanel.setNote('Point at a part and pull the trigger first, then choose Nearby parts.'); break;
+        }
+        this.vrPanel.setNote('');
+        this.viewMode = action === 'view-nearby' ? 'nearby' : 'whole';
+        this.drawHighlights(); this.refreshPanel(); break;
       case 'quality-balanced': this.setRenderQuality('balanced'); break;
       case 'quality-detail': this.setRenderQuality('detail'); break;
       case 'clear-faults': if (!this.busy) this.callbacks.onClearFaults(); break;
@@ -597,6 +784,82 @@ export class RobotSceneController {
     }
     this.drawHighlights();
   }
+  /** Source triangles, instances included. The temporary render buffers draw exactly these. */
+  private countTriangles(): number {
+    let total = 0;
+    for (const mesh of this.meshes) {
+      const geometry = mesh.geometry;
+      const count = geometry.index?.count ?? geometry.getAttribute('position').count;
+      total += count / 3 * (mesh instanceof THREE.InstancedMesh ? mesh.count : 1);
+    }
+    return Math.round(total);
+  }
+
+  /** Bounds in the model's own space, so moving or resizing the robot in VR does not change them. */
+  private inModelSpace(meshes: Mesh[], inverse: InstanceType<typeof THREE.Matrix4>): Bounds {
+    const box = meshBounds(THREE, meshes).applyMatrix4(inverse);
+    return [box.min.x, box.min.y, box.min.z, box.max.x, box.max.y, box.max.z];
+  }
+
+  /** While the robot is too heavy for a Quest 2, draw the issue's part and its neighbours. */
+  private nearbyParts(): Set<Mesh> | null {
+    if (this.viewMode !== 'nearby' || !this.selectedMeshes.length || !this.scene.is('vr-mode')) return null;
+    this.modelEntity.object3D.updateWorldMatrix(true, false);
+    const inverse = this.modelEntity.object3D.matrixWorld.clone().invert();
+    if (!this.modelBounds.size) {
+      for (const mesh of this.meshes) this.modelBounds.set(mesh, this.inModelSpace([mesh], inverse));
+      this.wholeBounds = this.inModelSpace(this.meshes, inverse);
+    }
+    if (!this.wholeBounds) return null;
+    const near = nearbyItems(this.modelBounds, this.inModelSpace(this.selectedMeshes, inverse), contextMargin(this.wholeBounds));
+    // A CAD part is drawn whole, so a part that touches the area is included in full.
+    const parts = new Set(near.map(mesh => this.owners.get(mesh) ?? mesh));
+    this.nearbyShown = parts.size;
+    return new Set(this.meshes.filter(mesh => parts.has(this.owners.get(mesh) ?? mesh)));
+  }
+
+  private viewInfo(): ViewInfo {
+    return { mode: this.viewMode, heavy: this.heavyModel, triangles: this.modelTriangles,
+      shown: this.nearbyShown, parts: this.partRenderer?.parts.size ?? 0 };
+  }
+
+  private startImmersive(): void {
+    if (!this.root || !this.workspaceReady) return;
+    this.viewMode = this.heavyModel && this.selectedMeshes.length ? 'nearby' : 'whole';
+    const session = this.scene.renderer?.xr.getSession();
+    const reportId = this.report?.mode === 'robot_analysis' ? this.report.id : null;
+    const begin = () => {
+      if (!this.scene.is('vr-mode') || this.destroyed) return;
+      if (reportId !== (this.report?.mode === 'robot_analysis' ? this.report.id : null)) return;
+      this.refreshHz = session?.frameRate ?? null;
+      this.vrPanel.setRefresh(this.refreshHz);
+      this.sampler = new FrameSampler(this.refreshHz);
+      this.measurementReportId = reportId;
+      this.vrPanel.setCheck('Headset check: starting. Keep looking at the robot.');
+    };
+    // Quest 2 offers 72 to 120 Hz. 72 Hz is Meta's target and leaves the most time for each frame.
+    const rates = session?.supportedFrameRates ? Array.from(session.supportedFrameRates) : [];
+    if (session && rates.includes(PREFERRED_HZ) && session.frameRate !== PREFERRED_HZ) {
+      session.updateTargetFrameRate(PREFERRED_HZ).catch(() => undefined).finally(begin);
+    } else begin();
+    this.drawHighlights(); this.refreshPanel();
+  }
+
+  private finishCheck(): void {
+    const sampler = this.sampler; this.sampler = null;
+    const summary = sampler?.summary();
+    if (!summary) { this.vrPanel.setCheck(''); return; }
+    const memory: unknown = Reflect.get(performance, 'memory');
+    const heap = typeof memory === 'object' && memory !== null && 'usedJSHeapSize' in memory && typeof memory.usedJSHeapSize === 'number'
+      ? Math.round(memory.usedJSHeapSize / 1048576) : null;
+    this.callbacks.onQuestCheck({ ...summary, report_id: this.measurementReportId, refresh_hz: this.refreshHz, draw_calls: this.lastStats?.calls ?? 0,
+      triangles: Math.round(this.lastStats?.triangles ?? 0), model_triangles: this.modelTriangles,
+      model_parts: this.partRenderer?.parts.size ?? null, view: this.viewMode, quality: this.quality,
+      load_seconds: this.loadSeconds, heap_mb: heap, user_agent: navigator.userAgent.slice(0, 300) })
+      .then(() => this.vrPanel.setCheck('Headset check saved on your computer.'))
+      .catch(() => this.vrPanel.setCheck('Headset check could not be saved.'));
+  }
+
   private async detectXR(): Promise<void> {
     if (!window.isSecureContext) {
       this.callbacks.onXRState({ kind: 'unavailable', reason: 'Open a trusted HTTPS URL on Quest to enable immersive VR.' }); return;
@@ -620,7 +883,7 @@ export class RobotSceneController {
   dispose(): void {
     this.destroyed = true; ++this.loadEpoch; this.abort.abort(); this.resizeObserver.disconnect();
     this.manipulator.cancel();
-    this.orbit?.dispose(); this.highlights.dispose(); this.clearOutlines();
+    this.orbit?.dispose(); this.highlights.dispose(); this.selectionHighlight.dispose();
     this.partRenderer?.dispose();
     this.scene.pause(); this.scene.renderer?.setAnimationLoop(null);
     if (this.scene.is('vr-mode')) void this.exitVR();

@@ -38,6 +38,7 @@ export default defineConfig(({ mode }) => {
     },
   };
   return {
+    resolve: { alias: { '@': resolve(frontendRoot, 'src') } },
     plugins: [react(), tailwindcss(), modelCatalogPlugin(resolve(frontendRoot, 'public/models/robot')), strictModelAssets],
     envDir: root,
     server: {
@@ -49,7 +50,10 @@ export default defineConfig(({ mode }) => {
         cert: readFileSync(resolve(root, cert)),
         key: readFileSync(resolve(root, key)),
       } : undefined,
-      proxy: { '/api': { target: env.BACKEND_URL || 'http://127.0.0.1:8000' } },
+      proxy: {
+        '/api': { target: env.BACKEND_URL || 'http://127.0.0.1:8000', xfwd: true },
+        '/oauth': { target: env.BACKEND_URL || 'http://127.0.0.1:8000', xfwd: true },
+      },
     },
     build: {
       rolldownOptions: { output: { manualChunks: id => id.includes('/node_modules/aframe/') ? 'aframe' : undefined } },

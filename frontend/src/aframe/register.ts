@@ -10,10 +10,10 @@ export function registerInteractions(): void {
     interface Meter extends Component { started: number; frames: number }
     AFRAME.registerComponent('robo-frame-meter', {
       init(this: Meter) { this.started = 0; this.frames = 0; },
-      tick(this: Meter, time: number) {
+      tick(this: Meter, time: number, delta: number) {
         const scene = this.el.sceneEl;
         if (!scene) return;
-        if (scene.is('vr-mode')) scene.emit('robo-vr-tick', {}, false);
+        scene.emit('robo-frame', { delta: Math.max(0, delta) / 1000 }, false);
         this.frames++;
         if (!this.started) this.started = time;
         if (time - this.started < 1000) return;

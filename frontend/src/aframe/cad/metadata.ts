@@ -7,7 +7,7 @@ const associationSchema = z.object({ nodes: z.number().optional(), meshes: z.num
 
 /** Mark real glTF nodes using the loader's associations, without rewriting CAD. */
 export const cadMetadataPlugin = {
-  name: 'RoboDiagCADMetadata',
+  name: 'DebriefCADMetadata',
   afterRoot(value: unknown): void {
     const result = loadedSchema.safeParse(value);
     if (!result.success) return;
@@ -15,7 +15,10 @@ export const cadMetadataPlugin = {
       if (!(object instanceof THREE.Object3D)) continue;
       const association = associationSchema.safeParse(reference);
       if (!association.success) continue;
-      if (association.data.nodes !== undefined) object.userData.roboCADNode = true;
+      if (association.data.nodes !== undefined) {
+        object.userData.roboCADNode = true;
+        object.userData.roboCADNodeId = association.data.nodes;
+      }
       else if (association.data.primitives !== undefined) object.userData.roboCADPrimitive = true;
     }
   },

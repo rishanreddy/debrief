@@ -1,0 +1,63 @@
+import { copyFileSync, mkdirSync, mkdtempSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join, resolve } from 'node:path';
+import { defineConfig } from '@playwright/test';
+
+// Workers inherit this path. The real team CAD and production build stay intact.
+if (!process.env.DEBRIEF_E2E_MODELS_DIR) {
+  const models = mkdtempSync(join(tmpdir(), 'debrief-acceptance-'));
+  mkdirSync(join(models, 'robot'));
+  copyFileSync(resolve(import.meta.dirname, 'public/models/component-map.json'), join(models, 'component-map.json'));
+  process.env.DEBRIEF_E2E_MODELS_DIR = models;
+}
+
+const baseURL = 'http://127.0.0.1:8765';
+process.env.DEBRIEF_E2E_DATA_DIR ??= mkdtempSync(join(tmpdir(), 'debrief-log-acceptance-'));
+// No OpenCode is installed for the journeys until one writes a stand-in program at this path.
+process.env.DEBRIEF_E2E_OPENCODE ??= join(mkdtempSync(join(tmpdir(), 'debrief-opencode-')), 'opencode');
+
+export default defineConfig({
+  testDir: './e2e',
+  testMatch: '**/*.spec.ts',
+  globalTeardown: './e2e/teardown.ts',
+  // The production demo report and served model directory are process-wide.
+  workers: 1,
+  fullyParallel: false,
+  forbidOnly: Boolean(process.env.CI),
+  retries: 0,
+  timeout: 45_000,
+  expect: { timeout: 10_000 },
+  reporter: [['list'], ['html', { open: 'never' }]],
+  use: {
+    browserName: 'chromium',
+    baseURL,
+    viewport: { width: 1440, height: 1000 },
+    actionTimeout: 10_000,
+    trace: 'retain-on-failure',
+    screenshot: 'only-on-failure',
+    launchOptions: { args: ['--use-angle=swiftshader', '--enable-unsafe-swiftshader'] },
+  },
+  webServer: {
+    command: 'npm run typecheck && npx --no-install vite build --outDir dist-acceptance && uv run --project .. --locked uvicorn backend.app.main:app --app-dir .. --host 127.0.0.1 --port 8765 --workers 1',
+    url: `${baseURL}/api/health`,
+    reuseExistingServer: false,
+    timeout: 120_000,
+    gracefulShutdown: { signal: 'SIGTERM', timeout: 5000 },
+    env: {
+      FRONTEND_DIST_DIR: resolve(import.meta.dirname, 'dist-acceptance'),
+      MODEL_ASSETS_DIR: process.env.DEBRIEF_E2E_MODELS_DIR,
+      DEBRIEF_DATA_DIR: process.env.DEBRIEF_E2E_DATA_DIR,
+      DEBRIEF_IMPORT_WORKER: '1',
+      // Headset access is tested over a real HTTPS port, but never opened to the network.
+      DEBRIEF_HEADSET_HOST: '127.0.0.1',
+      DEBRIEF_HEADSET_PORT: '0',
+      // A developer's own Ollama must never change what a browser test connects to.
+      DEBRIEF_DETECT_LOCAL_AI: '0',
+      DEBRIEF_OPENCODE_BINARY: process.env.DEBRIEF_E2E_OPENCODE,
+      VITE_MODEL_MODE: 'auto',
+      VITE_MODEL_URL: '',
+      VITE_COMPONENT_MAP_URL: '/models/component-map.json',
+      VITE_CAD_BATCHING: 'true',
+    },
+  },
+});

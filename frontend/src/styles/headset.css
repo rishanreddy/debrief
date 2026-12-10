@@ -1,0 +1,60 @@
+/* Headset pairing on the computer, and the page a headset opens. */
+.vr-home { max-width: 1100px; }
+.vr-home .workspace-heading { margin-bottom: 24px; }
+/* 60% connection + 40% preparation, less the shared 32px gutter. */
+.vr-home-layout { display: grid; grid-template-columns: minmax(0, 3fr) minmax(0, 2fr); gap: 32px; align-items: start; }
+.vr-home-layout h2 { display: flex; gap: 10px; align-items: center; margin-bottom: 16px; font-size: 1.125rem; font-weight: 600; }
+.vr-home-layout h2 svg { width: 20px; height: 20px; }
+.vr-home-connect { padding: 24px; border: 1px solid var(--border); border-radius: var(--radius-card); background: var(--card); }
+.headset-connection { display: grid; gap: 20px; }
+.headset-connection .settings-section { padding: 0; border: 0; }
+.headset-details summary { cursor: pointer; color: var(--muted-foreground); }
+.headset-details[open] summary { margin-bottom: 14px; }
+.vr-home-prepare { display: grid; gap: 16px; padding-block: 24px; justify-items: start; line-height: 1.6; }
+.vr-home-prepare h2 { margin: 0; }
+.vr-computer-option { display: flex; gap: 10px; align-items: center; margin-top: 28px; color: var(--muted-foreground); }
+.vr-computer-option svg { width: 18px; height: 18px; }
+.vr-computer-option a { color: var(--foreground); text-decoration: underline; text-underline-offset: 3px; }
+.headset-steps { display: grid; gap: 14px; margin: 0; padding-inline-start: 22px; font-size: 0.9375rem; line-height: 1.6; }
+.headset-steps code { display: block; margin-block: 6px; padding: 8px 10px; border: 1px solid var(--border); border-radius: var(--radius-control); background: var(--muted); font-size: 1rem; overflow-wrap: anywhere; user-select: all; }
+.headset-address-actions { display: flex; flex-wrap: wrap; gap: 8px; }
+.headset-address-actions [data-slot='button'] { min-height: 44px; }
+.headset-address [role='status'] { margin-block-start: 8px; }
+.headset-steps [role='alert'] { display: block; color: var(--destructive); }
+.pairing-code { display: inline-block; padding: 2px 10px; border: 1px solid var(--border); border-radius: var(--radius-control); background: var(--muted); font-size: 1.5rem; letter-spacing: 0.12em; font-variant-numeric: tabular-nums; }
+.headset-devices { display: grid; gap: 4px; width: 100%; margin: 0; padding: 0; list-style: none; }
+.headset-devices li { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+.headset-devices small { display: block; color: var(--muted-foreground); }
+
+/* The headset page is read in a headset browser window: large targets, one column. */
+.headset-page { display: grid; gap: 20px; max-width: 760px; margin: 0 auto; padding: 24px 16px 48px; }
+.headset-page h1 { font-size: 1.5rem; letter-spacing: -0.015em; }
+.headset-brand { display: flex; align-items: center; gap: 10px; font-weight: 600; }
+.headset-brand svg { width: 28px; height: 28px; }
+.headset-launch-actions { display: flex; flex-wrap: wrap; gap: 12px; }
+.headset-findings [data-slot='button'] { height: auto; white-space: normal; text-align: start; }
+.headset-page .headset-lead { color: var(--muted-foreground); line-height: 1.6; }
+.headset-page form { display: grid; gap: 12px; max-width: 360px; }
+.headset-page input[inputmode='numeric'] { min-height: 52px; font-size: 1.5rem; letter-spacing: 0.12em; text-align: center; }
+.headset-page [data-slot='button'] { min-height: 52px; font-size: 1.0625rem; }
+.headset-reports { display: grid; gap: 10px; margin: 0; padding: 0; list-style: none; }
+.headset-reports button { width: 100%; min-height: 72px; height: auto; justify-content: space-between; text-align: start; white-space: normal; }
+.headset-reports button > span { min-width: 0; overflow-wrap: anywhere; }
+.headset-reports small { display: block; color: var(--muted-foreground); font-weight: 400; }
+.headset-view { display: grid; gap: 14px; }
+.headset-view .viewer-stage { min-height: min(62vh, 560px); }
+.headset-findings { display: grid; gap: 8px; margin: 0; padding: 0; list-style: none; }
+.headset-findings li { padding: 12px 14px; border: 1px solid var(--border); border-radius: var(--radius-card); background: var(--card); }
+.headset-findings strong { display: block; }
+@media (max-width: 760px) {
+  .vr-home-layout { grid-template-columns: minmax(0, 1fr); gap: 8px; }
+  .vr-home-connect { padding: 20px; }
+  .vr-home-prepare { padding-block: 20px; }
+  .vr-computer-option { margin-top: 12px; }
+}
+
+/* The VR page before there is anything to show in a headset. */
+.vr-locked { display: flex; flex-direction: column; align-items: flex-start; gap: 12px; max-width: 560px; padding: 24px; border: 1px solid var(--border); border-radius: var(--radius-card); background: var(--card); }
+.vr-locked > svg { width: 22px; height: 22px; color: var(--muted-foreground); }
+.vr-locked h2 { font-size: 1.125rem; }
+.vr-locked p { color: var(--muted-foreground); }

@@ -1,0 +1,56 @@
+/* Dialogs, AI settings, and form controls that are not shadcn components. */
+.settings-dialog, .log-source-dialog { width: calc(100% - 32px); max-width: 600px; max-height: calc(100dvh - 48px); padding: 24px; overflow-y: auto; overscroll-behavior: contain; }
+.ai-settings-dialog { overflow: hidden; grid-template-rows: auto minmax(0, 1fr); }
+.settings-body { min-height: 0; padding-inline: 2px 12px; overflow-y: auto; overscroll-behavior: contain; }
+[data-slot='dialog-header'] { padding-inline-end: 32px; }
+[data-slot='dialog-title'] { font-size: 1.375rem; line-height: 1.3; letter-spacing: -0.015em; }
+[data-slot='dialog-description'] { font-size: 0.9375rem; line-height: 1.6; color: var(--muted-foreground); }
+[data-slot='alert-description'] { overflow-wrap: anywhere; }
+[data-slot='alert-description'] > [data-slot='button'] { margin-block-start: 10px; align-self: flex-start; }
+[data-slot='alert-description'] ul { margin: 6px 0 0; padding-inline-start: 20px; }
+
+.settings-section { display: flex; flex-direction: column; align-items: flex-start; gap: 12px; padding-block: 16px; }
+.settings-section + .settings-section { border-block-start: 1px solid var(--border); }
+.settings-section h3 { font-size: 1.0625rem; }
+.connection-summary { display: grid; width: 100%; gap: 10px; margin: 4px 0; font-size: 0.9375rem; }
+.connection-summary > div { display: grid; grid-template-columns: 64px minmax(0, 1fr); gap: 16px; }
+.connection-summary dt { color: var(--muted-foreground); }
+.connection-summary dd { margin: 0; overflow-wrap: anywhere; }
+.ai-model-settings { margin-block-end: 16px; font-size: 0.9375rem; color: var(--muted-foreground); }
+.ai-model-settings > summary { justify-content: flex-start; gap: 8px; color: var(--foreground); font-weight: 500; }
+.ai-model-settings > summary::after { margin-inline-start: 2px; }
+.ai-settings-dialog .settings-section { padding-block: 16px; }
+.sharing-notice { max-width: 70ch; color: var(--muted-foreground); font-size: 0.875rem; line-height: 1.6; }
+.ai-settings-dialog .sharing-notice { margin-block: 2px; }
+.review-form { padding-block-start: 16px; }
+[data-slot='native-select-wrapper'] { width: 100%; }
+[data-slot='native-select'], [data-slot='input-group'] { min-height: 44px; }
+[data-slot='input-group-control'] { min-width: 0; }
+[data-slot='input-group-addon'] button { min-width: 44px; min-height: 44px; }
+.log-file-details summary { gap: 8px; }
+.dialog-details > summary, .ai-settings-dialog .log-file-details > summary { justify-content: flex-start; font-weight: 500; color: var(--foreground); }
+.log-source-dialog .log-file-details, .ai-settings-dialog .log-file-details { padding-block: 8px; font-size: 0.9375rem; color: var(--muted-foreground); }
+.log-source-dialog .log-file-details > summary { justify-content: flex-start; color: var(--foreground); font-weight: 500; }
+.log-source-dialog .log-file-details > summary::after, .ai-settings-dialog .log-file-details > summary::after { margin-inline-start: 2px; }
+.log-source-dialog pre { white-space: pre-wrap; overflow-wrap: anywhere; }
+
+.help-content { display: flex; flex-direction: column; gap: 4px; padding-block-start: 8px; }
+.help-content h3 { margin-block-start: 10px; font-size: 1.0625rem; color: var(--foreground); }
+.help-content p { font-size: 0.9375rem; line-height: 1.65; color: var(--muted-foreground); }
+.help-content code { overflow-wrap: anywhere; }
+
+.form-select {
+  width: 100%; min-height: 44px; padding: 8px 12px; border: 1px solid var(--input); border-radius: var(--radius-control);
+  background: var(--card); color: var(--foreground); font: inherit; font-size: 0.9375rem;
+}
+.form-select:focus-visible { outline: 0; border-color: var(--ring); box-shadow: 0 0 0 3px color-mix(in oklab, var(--ring) 25%, transparent); }
+.form-select[aria-invalid='true'] { border-color: var(--destructive); }
+
+@media (max-width: 620px) {
+  .settings-dialog, .log-source-dialog { padding: 20px; max-height: calc(100dvh - 32px); }
+  .settings-body { padding-inline-end: 6px; }
+  .settings-dialog [data-slot='button'], [data-slot='dropdown-menu-item'] { min-height: 44px; }
+  input:not([type='range']), select, textarea, [data-slot='input'], [data-slot='textarea'], [data-slot='input-group'], .form-select { min-height: 44px; font-size: 1rem; }
+  summary { min-height: 44px; }
+}
+@media (pointer: coarse) { input:not([type='range']), select, textarea { font-size: 1rem; } summary { min-height: 44px; } }

@@ -1,0 +1,41 @@
+import { useQuery } from '@tanstack/react-query';
+import { ArrowRight, Headset, Lock, Monitor } from 'lucide-react';
+import { Link } from 'react-router-dom';
+import { headsetApi } from '../services/headset';
+import { HeadsetConnection } from './HeadsetAccess';
+import { Button } from './ui/button';
+
+/** The computer prepares the data and connects the headset. Review happens in VR by default. */
+export function HeadsetHome({ needs, pending = false }: { needs: string | null; pending?: boolean }) {
+  const headset = useQuery({ queryKey: ['headset'], queryFn: ({ signal }) => headsetApi.status(signal) });
+  // Access that is already on stays reachable, so it can always be turned off again.
+  const locked = !headset.data?.enabled && (pending || needs !== null);
+  return <main id="main-content" tabIndex={-1} className="workspace vr-home">
+    <div className="workspace-heading"><div className="workspace-title">
+      <h1>Headset workspace</h1>
+      <p>Inspect your robot and review log findings in VR.</p>
+    </div></div>
+    {locked ? (pending ? <p role="status">Checking what is ready for the headset...</p>
+      : <section className="vr-locked" aria-labelledby="vr-locked-title">
+        <Lock aria-hidden="true" />
+        <h2 id="vr-locked-title">Not ready for VR yet</h2>
+        <p>{needs}. The headset shows your checked logs on your robot model, so both come first.</p>
+        <Button asChild><Link to={needs === 'Add your robot model first' ? '/?setup=1' : '/?view=logs'}>
+          {needs === 'Add your robot model first' ? 'Add your robot model' : 'Check a log'}<ArrowRight data-icon="inline-end" /></Link></Button>
+      </section>)
+      : <div className="vr-home-layout">
+        <section className="vr-home-connect" aria-labelledby="connect-headset-title">
+          <h2 id="connect-headset-title"><Headset aria-hidden="true" />Connect your headset</h2>
+          <HeadsetConnection />
+        </section>
+        <section className="vr-home-prepare" aria-labelledby="prepare-vr-title">
+          <h2 id="prepare-vr-title">Prepare a report</h2>
+          <p>Add your original robot CAD and a log on this computer. Debrief checks the log and saves the findings for your headset.</p>
+          <Button variant="outline" asChild><Link to="/?view=logs">Choose a robot log<ArrowRight data-icon="inline-end" /></Link></Button>
+          <p className="log-hint">In the headset, choose a saved report and select Enter VR. Use the controllers to browse reports, inspect parts, and read the evidence.</p>
+          <Button variant="ghost" asChild><Link to="/headset">Preview on this computer<ArrowRight data-icon="inline-end" /></Link></Button>
+        </section>
+      </div>}
+    <p className="vr-computer-option"><Monitor aria-hidden="true" /><span>Prefer a screen? <Link to="/?view=logs">View on computer</Link></span></p>
+  </main>;
+}

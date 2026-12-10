@@ -3,7 +3,7 @@ import type { DemoScenario, DiagnosticReport } from '../types/diagnostics';
 import type { ConnectionState } from '../types/viewer';
 import { api } from './api';
 
-export function useDiagnostics() {
+export function useDiagnostics(enabled = true) {
   const [report, setReport] = useState<DiagnosticReport | null>(null);
   const [scenarios, setScenarios] = useState<DemoScenario[]>([]);
   const [connection, setConnection] = useState<ConnectionState>('connecting');
@@ -36,6 +36,7 @@ export function useDiagnostics() {
   }, []);
 
   useEffect(() => {
+    if (!enabled) return;
     mounted.current = true; void refresh();
     const interval = window.setInterval(() => { void refresh(); }, 10_000);
     const onFocus = () => { void refresh(); };
@@ -44,7 +45,7 @@ export function useDiagnostics() {
       mounted.current = false; ++generation.current; window.clearInterval(interval);
       window.removeEventListener('focus', onFocus);
     };
-  }, [refresh]);
+  }, [enabled, refresh]);
 
   const activate = useCallback(async (id: string): Promise<DiagnosticReport | null> => {
     if (mutating.current) return null;

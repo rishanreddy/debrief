@@ -1,0 +1,90 @@
+/*
+ * Design tokens. Every colour, rule, radius, and shadow in the interface comes from here.
+ *
+ * A clean working surface that reads like a mechanical drawing of the team's robot: zinc neutrals,
+ * black line ink for the rules that frame a drawing (parts list, title block, stage frame), one blue
+ * for selection and action, and red and amber only for diagnostic states. Light or dark follows the
+ * computer, with an optional override.
+ */
+:root {
+  color-scheme: light dark;
+
+  /* Ground and ink */
+  --background: light-dark(#f7f7f8, #0b0b0c);
+  --foreground: light-dark(#0a0a0b, #f4f4f5);
+  --card: light-dark(#ffffff, #121214);
+  --card-foreground: var(--foreground);
+  --popover: light-dark(#ffffff, #18181b);
+  --popover-foreground: var(--foreground);
+  --muted: light-dark(#f2f2f3, #1a1a1d);
+  --muted-foreground: light-dark(#5f5f68, #a1a1aa);
+  --secondary: light-dark(#ececee, #222226);
+  --secondary-foreground: var(--foreground);
+  --border: light-dark(#e3e3e6, #26262a);
+  --border-strong: light-dark(#cfcfd4, #3a3a40);
+  --input: light-dark(#a6a6ae, #5a5a63);
+  --ring: light-dark(#2563eb, #6b9bff);
+
+  /* Line ink: the drawing's rules, used for the parts list, title block, and stage frame. */
+  --rule: light-dark(#18181b, #d4d4d8);
+  --rule-quiet: light-dark(#d4d4d8, #2e2e33);
+
+  /* One accent. Blue is what is selected and what to do next. */
+  --primary: light-dark(#2453d6, #5b8cff);
+  --primary-hover: light-dark(#1c43b4, #7aa2ff);
+  --primary-foreground: light-dark(#ffffff, #0b0b0c);
+  --primary-soft: light-dark(#eef3ff, #16213d);
+  --accent: var(--secondary);
+  --accent-foreground: var(--foreground);
+
+  /* Diagnostic states: a solid for marks, a soft tint for backgrounds, and a deep ink for text on it. */
+  --destructive: light-dark(#d1242f, #ff6b6b);
+  --destructive-soft: light-dark(#fdeeee, #331418);
+  --destructive-ink: light-dark(#a3141d, #ffb3b3);
+  --destructive-line: light-dark(#f2c1c4, #5c2329);
+  --warning: light-dark(#b45309, #f5a524);
+  --warning-soft: light-dark(#fff6e5, #33240b);
+  --warning-ink: light-dark(#8a3f05, #ffd38a);
+  --warning-line: light-dark(#f3d9a8, #5c4216);
+  --info: var(--primary);
+  --info-soft: var(--primary-soft);
+  --info-ink: light-dark(#1c43b4, #b8ccff);
+  --info-line: light-dark(#c7d6fb, #2a3d6e);
+  --success: light-dark(#18794e, #4cc38a);
+  --success-soft: light-dark(#e9f7ef, #0f2a1d);
+  --success-ink: light-dark(#105e3c, #9ae2bd);
+  --success-line: light-dark(#bde5cf, #1d5139);
+
+  /* The sidebar shares the working surface. */
+  --shell: var(--card);
+  --shell-foreground: var(--foreground);
+  --shell-muted: var(--muted-foreground);
+  --shell-line: var(--border);
+  --shell-hover: var(--muted);
+
+  /* The robot stage is drawing stock in light mode and a dark bench in dark mode. */
+  --stage: light-dark(#ffffff, #0e0e10);
+  --stage-raised: light-dark(#f4f4f5, #18181b);
+  --stage-line: light-dark(#e4e4e7, #27272a);
+  --stage-foreground: var(--foreground);
+  --stage-muted: var(--muted-foreground);
+  --cyan: var(--primary);
+
+  /* Shape and depth. Resting surfaces are flat; only floating menus and dialogs lift. */
+  --radius: 0.5rem;
+  --radius-card: 0.625rem;
+  --radius-control: 0.375rem;
+  --elev-1: none;
+  --elev-2: none;
+  --elev-3: 0 1px 2px rgb(0 0 0 / 0.06), 0 12px 32px light-dark(rgb(0 0 0 / 0.12), rgb(0 0 0 / 0.55));
+
+  /* Layout */
+  --sidebar-width: 15rem;
+
+  /* Motion */
+  --ease-expo: cubic-bezier(0.22, 1, 0.36, 1);
+  --quick: 160ms;
+}
+
+:root[data-theme='light'] { color-scheme: light; }
+:root[data-theme='dark'] { color-scheme: dark; }

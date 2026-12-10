@@ -32,14 +32,26 @@ export class PartRenderer {
     for (const mesh of meshes) {
       this.originals.set(mesh, mesh.visible);
       if (!enabled || Array.isArray(mesh.material) || mesh.material.transparent || mesh.morphTargetInfluences?.length
-        || 'isSkinnedMesh' in mesh && mesh.isSkinnedMesh === true) continue;
+        || 'isSkinnedMesh' in mesh && mesh.isSkinnedMesh === true
+        || 'isInstancedMesh' in mesh && mesh.isInstancedMesh === true
+        || 'isBatchedMesh' in mesh && mesh.isBatchedMesh === true) continue;
+      // Keep nonstandard render behavior on the source mesh. A proxy must never
+      // drop instances, replace an authored matrix, or change layers/callbacks.
+      if (!mesh.matrixAutoUpdate || !mesh.matrixWorldAutoUpdate || mesh.layers.mask !== 1
+        || mesh.renderOrder !== 0 || !mesh.frustumCulled || mesh.castShadow || mesh.receiveShadow
+        || mesh.customDepthMaterial || mesh.customDistanceMaterial
+        || mesh.onBeforeRender !== engine.Mesh.prototype.onBeforeRender
+        || mesh.onAfterRender !== engine.Mesh.prototype.onAfterRender
+        || mesh.onBeforeShadow !== engine.Mesh.prototype.onBeforeShadow
+        || mesh.onAfterShadow !== engine.Mesh.prototype.onAfterShadow) continue;
       const owner = owners.get(mesh);
       // Never join sibling CAD nodes. Multi-primitive glTF faces share one owner.
       if (!owner || owner === mesh || mesh.parent !== owner || mesh.userData.roboCADNode === true) continue;
       mesh.updateMatrix();
       if (!mesh.matrix.equals(identity)) continue;
       const geometry = mesh.geometry;
-      if (geometry.groups.length || Object.values(geometry.morphAttributes).some(attributes => attributes.length)
+      if ('isInstancedBufferGeometry' in geometry && geometry.isInstancedBufferGeometry === true
+        || geometry.groups.length || Object.values(geometry.morphAttributes).some(attributes => attributes.length)
         || geometry.drawRange.start !== 0 || geometry.drawRange.count !== Infinity) continue;
       const attributes = Object.entries(geometry.attributes).sort(([a], [b]) => a.localeCompare(b));
       const position = geometry.getAttribute('position');
@@ -56,7 +68,7 @@ export class PartRenderer {
       let geometry = this.geometries.get(key);
       if (!geometry) { geometry = this.combine(sources); this.geometries.set(key, geometry); }
       const proxy = new engine.Mesh(geometry, material);
-      proxy.name = 'RoboDiag temporary part render buffer';
+      proxy.name = 'Debrief temporary part render buffer';
       proxy.renderOrder = sources[0]?.renderOrder ?? 0;
       owner.add(proxy);
       this.batches.push({ owner, proxy, sources }); this.batchSources.set(proxy, owner);
@@ -122,9 +134,17 @@ export class PartRenderer {
   }
 
   pickTargets(): Mesh[] { return this.targets.filter(objectIsVisible); }
+  selectionTargets(selected: Set<Mesh>): Mesh[] {
+    const proxies = new Set(this.batches.filter(batch => batch.sources.every(mesh => selected.has(mesh))).map(batch => batch.proxy));
+    return this.targets.filter(mesh => (selected.has(mesh) || proxies.has(mesh)) && objectIsVisible(mesh));
+  }
   sourceObject(object: Object3D): Object3D { return object instanceof this.engine.Mesh ? this.batchSources.get(object) ?? object : object; }
   proxies(): Mesh[] { return this.batches.map(batch => batch.proxy); }
   get renderMeshes(): number { return this.targets.length; }
+  /** Draw calls with every part visible: one per render buffer, plus meshes drawn on their own. */
+  get fullDrawCalls(): number {
+    return this.batches.length + [...this.originals.keys()].filter(mesh => !this.batched.has(mesh)).length;
+  }
   dispose(): void {
     for (const batch of this.batches) batch.proxy.removeFromParent();
     this.geometries.forEach(geometry => geometry.dispose());
