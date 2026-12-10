@@ -1,0 +1,29 @@
+# Python-generated files
+__pycache__/
+*.py[oc]
+build/
+dist/
+wheels/
+*.egg-info
+
+# Virtual environments
+.venv
+
+# Local settings and HTTPS keys
+.env
+.env.*
+!.env.example
+.certs/
+
+# Frontend and test output
+node_modules/
+frontend/dist/
+coverage/
+.pytest_cache/
+.ruff_cache/
+.DS_Store
+artifacts/
+assets/source/*.gltf
+assets/source/*.glb
+# The supplied unchanged Onshape export exceeds common Git hosting limits.
+frontend/public/models/robot/robot.onshape.gltf

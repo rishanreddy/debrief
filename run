@@ -1,0 +1,76 @@
+#!/usr/bin/env bash
+set -euo pipefail
+
+# Resolve paths from this file so the commands also work outside the repo root.
+repo_dir="$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")" && pwd)"
+cd "$repo_dir"
+
+usage() {
+  cat <<'HELP'
+Usage: ./run <command>
+
+  setup       Install locked Python and frontend dependencies
+  backend     Start FastAPI with automatic reload on localhost:8000
+  frontend    Start Vite on localhost:5173
+  build       Type-check and build the production frontend
+  serve       Serve the production application through FastAPI on port 8000
+  test        Run backend tests, Python checks, and frontend tests/type checks
+
+Start ./run backend and ./run frontend in separate terminals.
+Put one .gltf or .glb export in frontend/public/models/robot/.
+Keep all of its buffers, textures, and relative directories together.
+HELP
+}
+
+require_command() {
+  if ! command -v "$1" >/dev/null 2>&1; then
+    echo "Missing $1. On macOS, install the tools with: brew install uv node" >&2
+    exit 1
+  fi
+}
+
+server_args=(backend.app.main:app)
+if [[ -f .env ]]; then server_args+=(--env-file .env); fi
+
+case "${1:-help}" in
+  setup)
+    require_command uv
+    require_command npm
+    uv sync --locked
+    npm ci --prefix frontend
+    echo "Setup complete. Start ./run backend and ./run frontend in separate terminals."
+    ;;
+  backend)
+    require_command uv
+    exec uv run --locked uvicorn "${server_args[@]}" \
+      --reload --reload-dir backend --host 0.0.0.0 --port 8000
+    ;;
+  frontend)
+    require_command npm
+    exec npm run dev --prefix frontend
+    ;;
+  build)
+    require_command npm
+    exec npm run build --prefix frontend
+    ;;
+  serve)
+    require_command uv
+    if [[ ! -f frontend/dist/index.html && ! -f .env && -z "${FRONTEND_DIST_DIR:-}" ]]; then
+      echo "Frontend not built. Run ./run build first." >&2
+      exit 1
+    fi
+    exec uv run --locked --no-dev uvicorn "${server_args[@]}" \
+      --host 0.0.0.0 --port 8000 --workers 1
+    ;;
+  test)
+    require_command uv
+    require_command npm
+    uv run --locked pytest
+    uv run --locked ruff check backend
+    uv run --locked ruff format --check backend
+    npm run test --prefix frontend
+    npm run typecheck --prefix frontend
+    ;;
+  help|--help|-h) usage ;;
+  *) usage >&2; exit 2 ;;
+esac

@@ -1,0 +1,61 @@
+{
+  "version": 1,
+  "cad_hierarchy_key": "robodiag.mapping.v1.f150a646.6b926d98",
+  "model_rotation_degrees": [-90, 0, 0],
+  "components": [
+    {
+      "id": "intake_motor",
+      "name": "Intake motor",
+      "subsystem": "Intake",
+      "description": "The motor and controller assigned to the intake demonstration.",
+      "cad_paths": ["Root/Combined%20Assembly/GreyT%20Combined%20Asm%20%3C1%3E/Gearbox%20Assembly%20%3C1%3E/occurrence%20of%20NEO%202.0%20Brushless%20Motor"],
+      "placeholder_paths": ["Demo%20robot/Intake/Intake%20motor", "Demo%20robot/Intake/Intake%20controller"],
+      "mapping_note": "Demo assignment to the named NEO 2.0 motor in the GreyT assembly. Confirm its physical role with the team."
+    },
+    {
+      "id": "front_left_drive_motor",
+      "name": "Front left drive motor",
+      "subsystem": "Drivetrain",
+      "description": "A drive motor assembly used by the drivetrain demonstration.",
+      "cad_paths": ["Root/Combined%20Assembly/Drivetrain%20Assembly%20%3C1%3E/Venom%20Motor%20Assembly%20%3C5%3E"],
+      "placeholder_paths": ["Demo%20robot/Drivetrain/Front%20left%20motor"],
+      "mapping_note": "Demo assignment to Venom Motor Assembly <5>. The export names do not prove its front-left location. Confirm before using real diagnostics."
+    },
+    {
+      "id": "front_right_drive_motor",
+      "name": "Front right drive motor",
+      "subsystem": "Drivetrain",
+      "description": "A second drive motor assembly, independently selectable.",
+      "cad_paths": ["Root/Combined%20Assembly/Drivetrain%20Assembly%20%3C1%3E/Venom%20Motor%20Assembly%20%3C2%3E"],
+      "placeholder_paths": ["Demo%20robot/Drivetrain/Front%20right%20motor"],
+      "mapping_note": "Demo assignment to Venom Motor Assembly <2>. Confirm the physical location with the team."
+    },
+    {
+      "id": "drive_encoder",
+      "name": "Drive encoder",
+      "subsystem": "Sensors",
+      "description": "The encoder rear cover inside a drive motor assembly.",
+      "cad_paths": ["Root/Combined%20Assembly/Drivetrain%20Assembly%20%3C1%3E/Venom%20Motor%20Assembly%20%3C5%3E/occurrence%20of%20Backplate%20v9_RearCover_StdEncoder%20v1"],
+      "placeholder_paths": ["Demo%20robot/Electronics/Drive%20encoder"],
+      "mapping_note": "Assigned to the explicitly named StdEncoder rear cover in Venom Motor Assembly <5>. Confirm telemetry association before real analysis."
+    },
+    {
+      "id": "intake_assembly",
+      "name": "Intake assembly",
+      "subsystem": "Intake",
+      "description": "The collection of parts assigned to the intake demonstration.",
+      "cad_paths": ["Root/Combined%20Assembly/GreyT%20Combined%20Asm%20%3C1%3E"],
+      "placeholder_paths": ["Demo%20robot/Intake"],
+      "mapping_note": "Demo role for the GreyT assembly. This highlights all of its mapped meshes. Confirm the assembly's role."
+    },
+    {
+      "id": "power_distribution",
+      "name": "Power distribution hub",
+      "subsystem": "Electronics",
+      "description": "The named power distribution hub in the robot CAD export.",
+      "cad_paths": ["Root/Combined%20Assembly/Power%20Distribution%20Hub%20(PDH)%20%3C1%3E"],
+      "placeholder_paths": ["Demo%20robot/Electronics/Power%20distribution"],
+      "mapping_note": "Mapped by the CAD's explicit PDH name. Electrical telemetry is not connected in demo mode."
+    }
+  ]
+}
