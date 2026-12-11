@@ -17,7 +17,10 @@ export const test = base.extend<{ runtimeErrors: string[]; configured: boolean }
 export { expect };
 
 export async function ready(page: Page, kind: 'cad' | 'placeholder'): Promise<void> {
-  await workspaceAction(page, 'Robot inspection');
+  // Already open, a click would only wait on a page that is busy loading CAD.
+  const current = page.getByRole('button', { name: /^Robot inspection/ });
+  const open = await current.count() === 1 && await current.getAttribute('aria-current') === 'page';
+  if (!open) await workspaceAction(page, 'Robot inspection');
   for (const name of ['View options', 'Find a part', 'Demo problems']) {
     const button = page.getByRole('button', { name, exact: true });
     if (await button.getAttribute('aria-expanded') === 'false') await button.click();

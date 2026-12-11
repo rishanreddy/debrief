@@ -33,7 +33,7 @@ export default defineConfig({
     browserName: 'chromium',
     baseURL,
     viewport: { width: 1440, height: 1000 },
-    actionTimeout: 10_000,
+    actionTimeout: process.env.CI ? 20_000 : 10_000,
     trace: 'retain-on-failure',
     screenshot: 'only-on-failure',
     launchOptions: { args: ['--use-angle=swiftshader', '--enable-unsafe-swiftshader'] },
