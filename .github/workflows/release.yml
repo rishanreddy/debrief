@@ -97,6 +97,18 @@ jobs:
       - run: uv sync --locked
       - run: npm ci --prefix frontend
       - run: npm ci --prefix desktop
+      - name: Build cryptography with OpenSSL inside it on Intel Macs
+        # cryptography ships no Intel Mac wheel. Built against Homebrew's shared OpenSSL, it
+        # loads the older OpenSSL that Python brings in the bundle, so link it statically.
+        if: matrix.os == 'macos-15-intel'
+        run: |
+          version="$(uv run --locked --no-sync python -c 'import importlib.metadata as m; print(m.version("cryptography"))')"
+          OPENSSL_DIR="$(brew --prefix openssl@3)" OPENSSL_STATIC=1 \
+            uv pip install --reinstall --no-cache --no-binary cryptography "cryptography==$version"
+          if otool -L .venv/lib/python*/site-packages/cryptography/hazmat/bindings/_rust.abi3.so | grep -q libssl; then
+            echo "cryptography still links a shared OpenSSL." >&2
+            exit 1
+          fi
       - name: Build the server as one executable and check it reviews a real log
         run: npm run server --prefix desktop
       - name: Build the installer and add it to the draft release
