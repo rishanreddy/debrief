@@ -102,6 +102,19 @@ def review(base: str, session: str, body: dict, key: str) -> dict:
     return call(f"{base}/api/v1/reports/{report}")
 
 
+def stop(process: subprocess.Popen) -> None:
+    """Stop the server and its import worker, as the desktop app does when it quits."""
+    if sys.platform == "win32":
+        # terminate() would leave the worker running, holding the database open.
+        taskkill = Path(os.environ.get("SYSTEMROOT", r"C:\Windows"), "System32", "taskkill.exe")
+        subprocess.run(  # noqa: S603 - a fixed system command
+            [str(taskkill), "/pid", str(process.pid), "/T", "/F"], capture_output=True, check=False
+        )
+    else:
+        process.terminate()
+    process.wait(timeout=20)
+
+
 def main(server: Path = SERVER, dist: Path = DIST) -> None:
     port = free_port()
     base = f"http://127.0.0.1:{port}"
@@ -198,8 +211,7 @@ def main(server: Path = SERVER, dist: Path = DIST) -> None:
                 "and an AI review through the bundled AI libraries."
             )
         finally:
-            process.terminate()
-            process.wait(timeout=20)
+            stop(process)
 
 
 if __name__ == "__main__":
