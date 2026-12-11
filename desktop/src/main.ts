@@ -12,7 +12,7 @@ import { delimiter, join, resolve } from 'node:path';
 import log from 'electron-log/main';
 import { autoUpdater } from 'electron-updater';
 
-const RELEASES = 'https://github.com/rishanreddy/debrief/releases/latest';
+const RELEASES = 'https://github.com/rishanreddy/debrief/releases';
 // While developing, the repository is next to this folder and the server runs through uv.
 const repository = resolve(__dirname, '..', '..');
 let server: ChildProcess | null = null;

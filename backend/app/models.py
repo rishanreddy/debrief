@@ -12,7 +12,7 @@ MAX_INTEGER = 2**53 - 1
 
 
 # The released version; pyproject.toml and desktop/package.json carry the same number.
-VERSION = "1.0.0"
+VERSION = "0.1.0-beta.1"
 
 
 class Severity(StrEnum):

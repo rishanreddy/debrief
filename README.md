@@ -6,7 +6,7 @@
 </p>
 
 <p align="center">
-  <a href="https://github.com/rishanreddy/debrief/releases/latest"><img alt="Latest release" src="https://img.shields.io/github/v/release/rishanreddy/debrief?style=flat-square&color=3b6ff5&label=release"></a>
+  <a href="https://github.com/rishanreddy/debrief/releases"><img alt="Latest release" src="https://img.shields.io/github/v/release/rishanreddy/debrief?include_prereleases&style=flat-square&color=3b6ff5&label=release"></a>
   <a href="https://github.com/rishanreddy/debrief/actions/workflows/checks.yml"><img alt="Checks" src="https://img.shields.io/github/actions/workflow/status/rishanreddy/debrief/checks.yml?branch=main&style=flat-square&label=checks"></a>
   <img alt="macOS, Windows, Linux" src="https://img.shields.io/badge/macOS%20%C2%B7%20Windows%20%C2%B7%20Linux-18181b?style=flat-square">
   <img alt="Meta Quest" src="https://img.shields.io/badge/Meta%20Quest-WebXR-18181b?style=flat-square">
@@ -40,7 +40,7 @@ what the log recorded, what might have caused it, what to check, and where that 
 
 ## Install
 
-Download the installer from the [latest release](https://github.com/rishanreddy/debrief/releases/latest).
+Debrief is in beta. Download the installer from the [releases page](https://github.com/rishanreddy/debrief/releases).
 
 | Computer | File |
 | --- | --- |

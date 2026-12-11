@@ -1,6 +1,6 @@
 [project]
 name = "debrief"
-version = "1.0.0"
+version = "0.1.0-beta.1"
 description = "FRC robot diagnostics with an interactive desktop and WebXR CAD viewer"
 readme = "README.md"
 authors = [
