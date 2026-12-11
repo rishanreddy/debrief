@@ -2,7 +2,7 @@ import type { Material, Mesh } from 'three';
 import type { Severity } from '../types/diagnostics';
 import { THREE } from './runtime';
 
-export const STATE_COLORS = { selected: '#69c7f1', info: '#69c7f1', warning: '#edb657', critical: '#f16d73' };
+export const STATE_COLORS = { selected: '#3b6ff5', info: '#3b6ff5', warning: '#edb657', critical: '#f16d73' };
 type MeshMaterial = Material | Material[];
 
 export class MaterialHighlights {

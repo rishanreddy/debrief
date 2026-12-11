@@ -1,0 +1,88 @@
+/* Document, type scale, and the browser surfaces that belong to no component. */
+
+/* Tailwind 4 borders default to the text colour. A hairline is the quiet colour unless a class says otherwise. */
+@layer base {
+  *, ::before, ::after { border-color: var(--border); }
+}
+
+html {
+  font-family: var(--font-sans);
+  font-size: 16px;
+  -webkit-text-size-adjust: 100%;
+  scrollbar-gutter: stable;
+  scrollbar-color: color-mix(in oklab, var(--foreground) 32%, transparent) transparent;
+}
+
+body {
+  margin: 0;
+  min-width: 320px;
+  min-height: 100dvh;
+  background: var(--background);
+  color: var(--foreground);
+  font-size: 1rem;
+  line-height: 1.55;
+  font-synthesis: none;
+  -webkit-font-smoothing: antialiased;
+  text-rendering: optimizeLegibility;
+}
+
+h1, h2, h3, h4, p { margin: 0; }
+h1, h2, h3, h4 { text-wrap: balance; letter-spacing: -0.012em; }
+p, li { text-wrap: pretty; }
+h1 { font-size: 1.5rem; font-weight: 600; line-height: 1.2; }
+h2 { font-size: 1.25rem; font-weight: 600; line-height: 1.25; }
+h3 { font-size: 1.0625rem; font-weight: 600; line-height: 1.3; }
+h4 { font-size: 0.9375rem; font-weight: 600; line-height: 1.35; }
+strong { font-weight: 600; }
+small { font-size: 0.8125rem; }
+code, pre { font-family: var(--font-mono); font-size: 0.8125rem; }
+/* Buttons rendered as links keep their own colour. */
+a:not([data-slot='button']) { color: var(--primary); text-underline-offset: 3px; }
+a:not([data-slot='button']):hover { color: var(--primary-hover); }
+[hidden] { display: none !important; }
+main:focus { outline: none; }
+
+button, input, select, textarea { font: inherit; }
+button:not(:disabled), [role='button']:not(:disabled), summary, label[for] { cursor: pointer; }
+button, summary, a, [role='button'] { touch-action: manipulation; -webkit-tap-highlight-color: transparent; }
+
+/* Focus is always visible, and the same everywhere. */
+:focus-visible { outline: 2px solid var(--ring); outline-offset: 2px; }
+canvas:focus-visible { outline-offset: -2px; }
+
+::selection { background: color-mix(in oklab, var(--primary) 30%, transparent); color: inherit; }
+input, textarea { caret-color: var(--primary); }
+input[type='range'] { accent-color: var(--primary); }
+::placeholder { color: var(--muted-foreground); opacity: 1; }
+
+/* Plain progress and status lines ("Opening your saved results...") read as quiet secondary text. */
+p[role='status']:not([class]) { font-size: 0.9375rem; color: var(--muted-foreground); }
+
+/* Times, counts, and readings line up. */
+time, .tabular, [data-slot='table'] td { font-variant-numeric: tabular-nums; }
+
+.skip-link {
+  position: fixed; inset-inline-start: 16px; top: -90px; z-index: 60;
+  padding: 12px 18px; border-radius: var(--radius-control);
+  background: var(--primary); color: var(--primary-foreground); font-weight: 600;
+}
+.skip-link:focus { top: 12px; }
+
+/* Disclosures: one chevron, one rhythm, everywhere. */
+summary { list-style: none; display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+summary::-webkit-details-marker { display: none; }
+summary::after {
+  content: ''; flex: none; width: 18px; height: 18px; background: currentColor; opacity: 0.55;
+  -webkit-mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2.2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E") center / contain no-repeat;
+  mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2.2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E") center / contain no-repeat;
+  transition: transform var(--quick) var(--ease-expo), opacity var(--quick);
+}
+summary:hover::after { opacity: 0.9; }
+details[open] > summary::after { transform: rotate(180deg); }
+details > summary { border-radius: var(--radius-control); }
+
+/* Reduced motion removes transitions and animations outright. A near-zero duration would still start a
+   transition on every property, so a scan taken the instant a control is enabled could read it half faded. */
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after { animation: none !important; transition: none !important; scroll-behavior: auto !important; }
+}

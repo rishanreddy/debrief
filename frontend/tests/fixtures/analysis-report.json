@@ -1,0 +1,140 @@
+{
+  "id": "dd4e8598-59e1-4c72-86ef-5deab0ce41b0",
+  "job_id": "86366fcb-eb81-4014-a465-b6887b7647d7",
+  "session_id": "688ddc0d-cd59-4e7f-98f7-da7a106fbaba",
+  "filename": "Sample robot log.wpilog",
+  "source_sha256": "af4ecb88f4c194ef47d81111aa29b90c1db18f98520d1ecf8e7a21e458ba13f3",
+  "sample_data": true,
+  "created_at": "2026-10-22T18:04:38.533385Z",
+  "revision": {
+    "name": "Synthetic practice robot",
+    "model_fingerprint": "af58e851fc5df936c7bd95a3e4866873077540fbd95f09c098a4a33485c68f4b",
+    "hierarchy_key": "robodiag.placeholder.v1",
+    "components": [
+      {
+        "id": "intake_controller",
+        "name": "Intake controller",
+        "cad_paths": [],
+        "placeholder_paths": [
+          "Demo%20robot/Intake/Intake%20controller"
+        ]
+      }
+    ],
+    "bindings": [
+      {
+        "signal_id": 2,
+        "component_id": "intake_controller",
+        "meaning": "connected",
+        "semantics": "unknown",
+        "unit": null,
+        "threshold": null,
+        "minimum_duration_ms": 250,
+        "minimum_samples": 2
+      }
+    ],
+    "id": "6604194d-ebab-4ecc-ad53-185f8b23d483",
+    "session_id": "688ddc0d-cd59-4e7f-98f7-da7a106fbaba",
+    "created_at": "2026-10-22T18:04:38.515621Z"
+  },
+  "assessment": "findings",
+  "findings": [
+    {
+      "id": "a801fd36-a5b2-41c1-bf74-af50352175fa",
+      "origin": "rule",
+      "category": "log_message",
+      "severity": "info",
+      "title": "A log message needs review",
+      "observation": "Messages: Synthetic sample: controller timeout",
+      "hypotheses": [],
+      "components": [],
+      "start_us": 4000000,
+      "end_us": 4000000,
+      "evidence": [
+        {
+          "ordinal": 15,
+          "signal_id": 3,
+          "signal_name": "Messages",
+          "timestamp_us": 4000000,
+          "value": "Synthetic sample: controller timeout",
+          "byte_offset": 522,
+          "byte_length": 53
+        }
+      ],
+      "recommended_checks": [
+        "Read the original message and nearby readings.",
+        "Confirm the message's meaning with the logging code or device manual."
+      ],
+      "limitations": [
+        "A message mentioning a fault is not proof that hardware failed.",
+        "No physical component has been confirmed for these readings."
+      ]
+    },
+    {
+      "id": "498bfda5-1edc-44e2-bda6-57e5f06296f5",
+      "origin": "rule",
+      "category": "connected",
+      "severity": "warning",
+      "title": "Controller reports a connection loss",
+      "observation": "Intake/ControllerConnected: false; Intake/ControllerConnected: false",
+      "hypotheses": [
+        "The recorded status needs inspection. It does not identify a failed physical part."
+      ],
+      "components": [
+        {
+          "id": "intake_controller",
+          "name": "Intake controller"
+        }
+      ],
+      "start_us": 4000000,
+      "end_us": 5000000,
+      "evidence": [
+        {
+          "ordinal": 14,
+          "signal_id": 2,
+          "signal_name": "Intake/ControllerConnected",
+          "timestamp_us": 4000000,
+          "value": "false",
+          "byte_offset": 504,
+          "byte_length": 18
+        },
+        {
+          "ordinal": 17,
+          "signal_id": 2,
+          "signal_name": "Intake/ControllerConnected",
+          "timestamp_us": 5000000,
+          "value": "false",
+          "byte_offset": 600,
+          "byte_length": 18
+        }
+      ],
+      "recommended_checks": [
+        "Disable the robot before touching hardware.",
+        "Check the affected device's power, connectors, and wiring.",
+        "Compare the status with the device's own diagnostic tools, then test again."
+      ],
+      "limitations": [
+        "Only explicitly configured signals and recorded intervals were checked."
+      ]
+    }
+  ],
+  "coverage": {
+    "total_records": 18,
+    "checked_records": 18,
+    "ai_reviewed_records": 0,
+    "ai_total_chunks": 0,
+    "ai_completed_chunks": 0,
+    "notable_total": 0,
+    "notable_reviewed": 0,
+    "limitations": []
+  },
+  "provenance": {
+    "parser_version": "wpilog-1",
+    "rules_version": "explicit-status-1",
+    "prompt_version": "diagnostic-discovery-1",
+    "connection_id": null,
+    "provider": null,
+    "model_id": null,
+    "request_limit": 4,
+    "calls_made": 0
+  }
+}

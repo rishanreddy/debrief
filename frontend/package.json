@@ -1,38 +1,58 @@
 {
-  "name": "robodiag-vr-frontend",
+  "name": "debrief-frontend",
   "version": "0.1.0",
   "private": true,
   "type": "module",
   "engines": {
     "node": ">=22.12.0"
   },
+  "overrides": {
+    "three-bmfont-text": "https://codeload.github.com/dmarcos/three-bmfont-text/tar.gz/c3eec235b9188aa0d8ed949101236e6d5fccf071"
+  },
   "scripts": {
     "dev": "vite --host 0.0.0.0",
     "typecheck": "tsc --noEmit",
     "build": "npm run typecheck && vite build",
     "preview": "vite preview --host 0.0.0.0",
-    "test": "vitest run",
+    "test": "vitest run tests/",
+    "test:e2e": "playwright test",
     "prepare-assets": "node scripts/prepare-assets.mjs",
-    "postinstall": "npm run prepare-assets"
+    "postinstall": "npm run prepare-assets",
+    "generate:api": "uv run --directory .. --locked python -m backend.openapi frontend/tooling/api-types/openapi.json && npm ci --prefix tooling/api-types && tooling/api-types/node_modules/.bin/openapi-typescript tooling/api-types/openapi.json -o src/generated/api.d.ts"
   },
   "dependencies": {
-    "@fontsource/barlow": "^5.3.0",
-    "@fontsource/ibm-plex-mono": "^5.3.0",
+    "@ag-ui/client": "^1.0.4",
+    "@floating-ui/dom": "^1.8.0",
+    "@fontsource-variable/geist": "^5.3.1",
+    "@fontsource-variable/geist-mono": "^5.3.1",
+    "@hookform/resolvers": "^6.0.0",
     "@tailwindcss/vite": "^4.3.3",
+    "@tanstack/react-query": "^5.104.5",
     "aframe": "^1.8.0",
+    "camera-controls": "^3.1.2",
+    "class-variance-authority": "^0.7.1",
+    "cn": "^0.5.0",
     "lucide-react": "^1.56.0",
+    "radix-ui": "^1.8.1",
     "react": "^19.3.0",
     "react-dom": "^19.3.0",
+    "react-hook-form": "^7.90.0",
+    "react-router-dom": "^7.18.7",
     "tailwindcss": "^4.3.3",
+    "tw-animate-css": "^1.4.0",
+    "uplot": "^1.6.32",
     "zod": "^4.6.7"
   },
   "devDependencies": {
+    "@axe-core/playwright": "4.14.0",
+    "@playwright/test": "1.64.1",
     "@types/aframe": "^1.2.10",
     "@types/node": "^26.6.5",
     "@types/react": "^19.3.0",
     "@types/react-dom": "^19.3.0",
     "@types/three": "^0.184.0",
     "@vitejs/plugin-react": "^6.1.2",
+    "iwer": "2.7.0",
     "typescript": "^7.0.2",
     "vite": "^8.3.4",
     "vitest": "^5.0.4"

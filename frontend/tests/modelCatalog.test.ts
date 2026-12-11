@@ -6,7 +6,7 @@ import { discoverRobotModel } from '../tooling/modelCatalog';
 
 const directories: string[] = [];
 function directory() {
-  const path = mkdtempSync(join(tmpdir(), 'robodiag-model-'));
+  const path = mkdtempSync(join(tmpdir(), 'debrief-model-'));
   directories.push(path); return path;
 }
 afterEach(() => { for (const path of directories.splice(0)) rmSync(path, { recursive: true, force: true }); });

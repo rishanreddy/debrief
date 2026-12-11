@@ -2,9 +2,17 @@
 
 from datetime import datetime
 from enum import StrEnum
-from typing import Literal, Self
+from typing import Annotated, Literal, Self
 
 from pydantic import BaseModel, ConfigDict, Field, model_validator
+
+# The largest whole number a browser reads exactly. It also fits SQLite, which a larger
+# number in a request would otherwise crash.
+MAX_INTEGER = 2**53 - 1
+
+
+# The released version; pyproject.toml and desktop/package.json carry the same number.
+VERSION = "1.0.0"
 
 
 class Severity(StrEnum):
@@ -73,6 +81,29 @@ class ActivateScenarioRequest(ApiModel):
 
 class HealthResponse(ApiModel):
     status: Literal["ok"] = "ok"
-    app: str = "RoboDiag VR"
-    version: str = "0.1.0"
+    app: str = "Debrief"
+    version: str = VERSION
     mode: Literal["demo"] = "demo"
+
+
+class Readiness(ApiModel):
+    status: Literal["ready", "not_ready"]
+    version: str = VERSION
+    checks: dict[str, str]
+
+
+class ReadyModel(ApiModel):
+    kind: Literal["ready"] = "ready"
+    url: str
+
+
+class MissingModel(ApiModel):
+    kind: Literal["missing"] = "missing"
+
+
+class AmbiguousModels(ApiModel):
+    kind: Literal["ambiguous"] = "ambiguous"
+    candidates: list[str]
+
+
+ModelCatalog = Annotated[ReadyModel | MissingModel | AmbiguousModels, Field(discriminator="kind")]

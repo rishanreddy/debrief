@@ -1,6 +1,6 @@
 import { z } from 'zod';
 
-export const severitySchema = z.enum(['info', 'warning', 'critical']);
+const severitySchema = z.enum(['info', 'warning', 'critical']);
 export type Severity = z.infer<typeof severitySchema>;
 export const findingSchema = z.object({
   id: z.string().min(1),
@@ -33,6 +33,10 @@ export const reportSchema = z.object({
   }
 });
 export type DiagnosticReport = z.infer<typeof reportSchema>;
+export type SceneReport = Omit<DiagnosticReport, 'status' | 'findings'> & {
+  status: DiagnosticReport['status'] | 'unassessed';
+  findings: (Omit<Finding, 'component_id'> & { component_id: string | null })[];
+};
 export const scenarioSchema = z.object({
   id: z.string(), name: z.string(), description: z.string(),
   severity: severitySchema.nullable(), component_ids: z.array(z.string()), source: z.literal('demo'),
@@ -42,7 +46,7 @@ export const healthSchema = z.object({
   status: z.literal('ok'), app: z.string(), version: z.string(), mode: z.literal('demo'),
 });
 
-export function componentSeverity(findings: Finding[], componentId: string): Severity | null {
+export function componentSeverity(findings: { component_id: string | null; severity: Severity }[], componentId: string): Severity | null {
   const matched = findings.filter(finding => finding.component_id === componentId);
   if (matched.some(finding => finding.severity === 'critical')) return 'critical';
   if (matched.some(finding => finding.severity === 'warning')) return 'warning';

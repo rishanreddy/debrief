@@ -2,6 +2,7 @@
 __pycache__/
 *.py[oc]
 build/
+!desktop/build/
 dist/
 wheels/
 *.egg-info
@@ -14,16 +15,42 @@ wheels/
 .env.*
 !.env.example
 .certs/
+.tools/
+team/
 
 # Frontend and test output
 node_modules/
 frontend/dist/
+frontend/dist-acceptance/
+# Copied from node_modules on install.
+frontend/public/vendor/draco/
+frontend/public/vendor/basis/
+frontend/public/vendor/meshopt/
+frontend/playwright-report/
+frontend/test-results/
 coverage/
 .pytest_cache/
 .ruff_cache/
+.hypothesis/
 .DS_Store
 artifacts/
-assets/source/*.gltf
-assets/source/*.glb
+.taste-skill/
+.schemathesis/
+assets/
+!.github/assets/
 # The supplied unchanged Onshape export exceeds common Git hosting limits.
 frontend/public/models/robot/robot.onshape.gltf
+
+# The team's own robot logs are private and far too many to commit. Only a few small, deliberately
+# chosen files are kept as test fixtures.
+DSLogs/
+*.dslog
+*.dsevents
+*.wpilog
+!backend/tests/fixtures/**
+packaging/build/
+packaging/dist/
+desktop/dist/
+desktop/release/
+desktop/node_modules/
+frontend/tooling/api-types/openapi.json

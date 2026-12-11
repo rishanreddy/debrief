@@ -1,6 +1,6 @@
 import { z } from 'zod';
 
-export const componentSchema = z.object({
+const componentSchema = z.object({
   id: z.string().regex(/^[a-z][a-z0-9_]*$/),
   name: z.string(), subsystem: z.string(), description: z.string(),
   cad_paths: z.array(z.string()), placeholder_paths: z.array(z.string()), mapping_note: z.string(),
@@ -34,6 +34,7 @@ export type XRState =
   | { kind: 'unavailable'; reason: string }
   | { kind: 'immersive' };
 export interface NodeInfo {
+  sourceNodeId?: number;
   path: string;
   name: string;
   depth: number;
@@ -46,6 +47,7 @@ export interface SelectedObject {
   componentId: string | null;
   meshCount: number;
 }
+export type SelectionAnchor = { x: number; y: number; rect: { left: number; top: number; width: number; height: number } } | null;
 export type ConnectionState = 'connecting' | 'connected' | 'disconnected';
 export interface InspectionState { isolated: boolean; hiddenMeshes: number; quality: 'balanced' | 'detail' }
 export interface RenderStats { fps: number; calls: number; triangles: number; immersive: boolean }

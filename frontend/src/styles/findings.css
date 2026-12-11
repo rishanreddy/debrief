@@ -1,0 +1,179 @@
+/* The findings column: one finding at a time, with the part to look at as its signature. */
+.report-view { display: flex; flex-direction: column; gap: 16px; min-width: 0; }
+.report-body { display: flex; flex-direction: column; gap: 14px; min-width: 0; }
+.report-view > .log-section-heading h2 { font-size: 1.125rem; letter-spacing: -0.015em; }
+
+/* The finding is plain text on the page. Its one box is the sign that points at the robot. */
+.real-finding-detail {
+  display: flex; flex-direction: column; gap: 18px; min-width: 0; padding-block-start: 20px; border-block-start: 1px solid var(--border);
+  font-size: 1rem; line-height: 1.6; overflow-wrap: anywhere;
+}
+.finding-head { display: flex; align-items: flex-start; gap: 12px; }
+.finding-head > .balloon { margin-block-start: 2px; }
+.finding-head > div { min-width: 0; flex: 1; }
+.real-finding-detail h3 { font-size: 1.25rem; line-height: 1.3; letter-spacing: -0.02em; }
+.finding-meta { display: flex; align-items: center; flex-wrap: wrap; gap: 6px 12px; margin-block-start: 10px; font-size: 0.8125rem; color: var(--muted-foreground); }
+.finding-meta > span:not([data-slot='badge']) { display: inline-flex; align-items: center; gap: 5px; }
+.finding-meta svg { width: 14px; height: 14px; }
+.real-finding-detail h4 { margin-block-end: 6px; }
+
+.recorded-observation h4, .real-finding-detail h4 { font-size: 0.875rem; font-weight: 600; color: var(--muted-foreground); }
+.recorded-observation p { font-size: 1.0625rem; }
+
+/* The part name points to the cyan selection on the robot, without another colored panel. */
+.location-sign, .suggested-locations {
+  display: grid; grid-template-columns: auto minmax(0, 1fr) auto; align-items: center; gap: 4px 16px; padding: 16px 18px;
+  border: 1px solid var(--border); border-radius: var(--radius-card); background: var(--card); color: var(--foreground);
+}
+/* Where to look: the icon beside a list of places, each with its own way to show it. */
+.suggested-locations { grid-template-columns: auto minmax(0, 1fr); align-items: start; }
+.suggested-locations .sign-icon { grid-row: auto; margin-block-start: 1px; }
+.where-body { display: flex; flex-direction: column; gap: 10px; min-width: 0; }
+.real-finding-detail .where-to-look { display: flex; flex-direction: column; margin: 0; padding: 0; list-style: none; color: var(--foreground); }
+.real-finding-detail .where-to-look li + li { margin-block-start: 0; }
+.where-to-look > li { display: flex; align-items: center; justify-content: space-between; gap: 16px; padding-block: 10px; border-block-start: 1px solid var(--border); }
+.where-to-look > li:first-child { padding-block-start: 0; border-block-start: 0; }
+.where-to-look > li:last-child { padding-block-end: 0; }
+.where-place { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+.where-name { font-size: 1.0625rem; font-weight: 600; line-height: 1.4; color: var(--foreground); overflow-wrap: anywhere; }
+.where-to-look [data-slot='button'] { flex: none; min-height: 40px; }
+.where-caveat { font-size: 0.8125rem; line-height: 1.5; color: var(--muted-foreground); }
+.sign-icon { display: grid; grid-row: 1 / span 3; place-items: center; width: 24px; height: 24px; color: var(--muted-foreground); }
+.sign-icon svg { width: 22px; height: 22px; }
+.location-sign h4, .suggested-locations h4 { grid-column: 2; margin: 0; font-size: 0.875rem; font-weight: 500; color: var(--muted-foreground); }
+.location-sign p { grid-column: 2; min-width: 0; }
+.location-sign .confirmed-location { font-size: 1.0625rem; font-weight: 600; line-height: 1.4; color: var(--foreground); }
+.location-sign .log-hint, .suggested-locations .log-hint { color: var(--muted-foreground); font-size: 0.875rem; line-height: 1.5; }
+.location-sign .log-actions { grid-column: 3; grid-row: 1 / span 3; justify-content: flex-end; }
+.location-sign [data-slot='button'] {
+  min-height: 42px; border: 0; background: var(--primary); color: var(--primary-foreground); font-weight: 500; box-shadow: none;
+}
+.location-sign [data-slot='button']:hover { background: var(--primary-hover); }
+.location-sign [data-slot='button']:focus-visible, .suggested-locations [data-slot='button']:focus-visible { outline: 2px solid var(--ring); outline-offset: 2px; }
+.no-location { display: flex; align-items: center; gap: 10px; padding: 12px 14px; border: 1px dashed var(--border-strong); border-radius: 12px; color: var(--muted-foreground); font-size: 0.9375rem; }
+.no-location svg { flex: none; width: 18px; height: 18px; }
+
+/* What to check: numbered boxes, like a sheet to tick off. */
+.real-finding-detail ol { display: grid; gap: 10px; margin: 0; padding: 0; list-style: none; counter-reset: check; }
+.real-finding-detail ol > li { display: grid; grid-template-columns: 26px minmax(0, 1fr); gap: 12px; counter-increment: check; }
+.real-finding-detail ol > li::before {
+  content: counter(check) '.'; font-size: 1rem; color: var(--muted-foreground);
+}
+.real-finding-detail ul { margin: 0; padding-inline-start: 20px; color: var(--muted-foreground); }
+.real-finding-detail ul li + li { margin-block-start: 6px; }
+.real-finding-detail p + p { margin-block-start: 6px; }
+.location-candidate { display: flex; flex-direction: column; gap: 8px; }
+.location-actions { margin-block-start: 0; }
+
+/* Everything optional about a finding folds into one row. */
+.finding-more { border-block-start: 1px solid var(--border); font-size: 0.9375rem; }
+.finding-more > summary { justify-content: flex-start; gap: 8px; min-height: 48px; padding-block: 6px; font-weight: 600; color: var(--muted-foreground); }
+.finding-more > summary::after { margin-inline-start: 2px; }
+.finding-more[open] > summary { color: var(--foreground); }
+.finding-more-body { display: flex; flex-direction: column; gap: 24px; padding-block: 8px 8px; }
+.finding-more-body ul { margin: 0; padding-inline-start: 20px; color: var(--muted-foreground); }
+.finding-more-body h4 { margin-block-end: 8px; }
+.finding-more-body details > summary { justify-content: flex-start; gap: 8px; min-height: 40px; font-weight: 500; }
+.finding-more-body details > summary::after { margin-inline-start: 2px; }
+.real-finding-detail .review-form { padding-block-start: 4px; }
+.report-evidence { display: flex; flex-direction: column; gap: 14px; }
+.report-evidence p { font-size: 0.8125rem; color: var(--muted-foreground); overflow-wrap: anywhere; }
+.report-evidence pre {
+  margin-block: 8px 10px; padding: 10px 12px; border: 1px solid var(--border); border-radius: 10px; background: var(--muted);
+  font: 0.8125rem/1.7 var(--font-mono); white-space: pre-wrap; overflow-wrap: anywhere;
+}
+.report-view > .log-file-details { border-block-start: 1px solid var(--border); padding-block: 4px; font-size: 0.9375rem; color: var(--muted-foreground); }
+.report-view > .log-file-details > summary { min-height: 48px; color: var(--foreground); font-weight: 600; }
+.report-view > .log-file-details > :not(summary) { margin-block-end: 14px; }
+.report-view > .log-file-details ul { margin: 8px 0 0; padding-inline-start: 20px; }
+.real-report-panel { padding: 20px; }
+
+
+@media (max-width: 620px) {
+  .real-finding-detail { font-size: 1rem; }
+  .real-finding-detail h3 { font-size: 1.1875rem; }
+  .location-sign, .suggested-locations { grid-template-columns: auto minmax(0, 1fr); }
+  .location-sign .log-actions { grid-column: 1 / -1; grid-row: auto; justify-content: stretch; }
+  .location-sign [data-slot='button'], .suggested-locations [data-slot='button'] { width: 100%; min-height: 46px; }
+  .where-to-look > li { flex-direction: column; align-items: stretch; gap: 8px; }
+  .finding-more > summary { padding-block: 8px; }
+}
+
+/* Ask about this issue: a conversation set in the page's own type, not chat bubbles. */
+.ask { display: flex; flex-direction: column; gap: 10px; padding-block-start: 4px; }
+.ask-turns { display: flex; flex-direction: column; gap: 12px; margin: 0; padding: 0; list-style: none; counter-reset: none; }
+.real-finding-detail .ask-turns > li { display: flex; flex-direction: column; gap: 4px; }
+.real-finding-detail .ask-turns > li::before { content: none; }
+.ask-turns > li[data-role='user'] > p { font-weight: 600; }
+.ask-turns > li[data-role='assistant'] > p { color: var(--foreground); line-height: 1.6; white-space: pre-line; }
+.ask-parts { display: flex; flex-wrap: wrap; gap: 4px; margin-inline-start: -10px; }
+.ask-parts [data-slot='button'] { color: var(--muted-foreground); }
+.ask-status:empty { display: none; }
+.ask-status { font-size: 0.875rem; color: var(--muted-foreground); }
+.ask-error { font-size: 0.875rem; color: var(--destructive); }
+.ask-form { display: flex; gap: 8px; }
+.ask-form [data-slot='input'] { flex: 1; min-width: 0; }
+@media (max-width: 620px) { .ask-form [data-slot='input'] { font-size: 16px; } }
+
+/* A finding's number, the same on the list, the finding, and the part on the robot: a drawing balloon. */
+.balloon {
+  display: inline-grid; flex: none; place-items: center; width: 24px; height: 24px;
+  border: 1.5px solid var(--border-strong); border-radius: 50%; background: var(--card); color: var(--foreground);
+  font: 600 0.75rem/1 var(--font-mono); font-variant-numeric: tabular-nums;
+}
+.balloon[data-severity='critical'] { border-color: var(--destructive); color: var(--destructive-ink); }
+.balloon[data-selected] { border-color: var(--primary); background: var(--primary); color: var(--primary-foreground); }
+
+/* One muted line under a title: severity · source · time. */
+.review-meta { display: flex; flex-wrap: wrap; align-items: center; gap: 0 6px; margin-block-start: 4px; font-size: 0.8125rem; color: var(--muted-foreground); }
+.review-meta > span + span::before { content: '·'; margin-inline-end: 6px; }
+.review-meta .severity-word { font-weight: 500; }
+
+/* Severity is a word, with colour only as a second signal. */
+.severity-word { display: inline-flex; align-items: center; gap: 4px; font-weight: 600; }
+.severity-word svg { width: 14px; height: 14px; }
+.severity-word[data-severity='critical'] { color: var(--destructive-ink); }
+.severity-word[data-severity='warning'] { color: var(--warning-ink); }
+.severity-word[data-severity='info'] { color: var(--muted-foreground); }
+
+/* The findings: a plain list. Each row is its number, what happened, and where to look. */
+.parts-list { display: flex; flex-direction: column; min-width: 0; }
+.parts-list-summary { margin-block-end: 8px; font-size: 0.8125rem; color: var(--muted-foreground); }
+.parts-list ol { display: flex; flex-direction: column; gap: 2px; margin: 0; padding: 0; list-style: none; }
+.parts-list-row {
+  display: grid; grid-template-columns: 26px minmax(0, 1fr); align-items: start; gap: 12px;
+  width: 100%; padding: 10px 12px; border: 0; border-radius: var(--radius); background: transparent;
+  color: var(--foreground); text-align: start;
+}
+.parts-list-row > .balloon { margin-block-start: 1px; }
+.parts-list-row:hover { background: var(--muted); }
+.parts-list-row[aria-current='true'] { background: var(--primary-soft); }
+.parts-list-row:focus-visible { outline: 2px solid var(--ring); outline-offset: -2px; }
+.parts-list-text { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+.parts-list-title { font-size: 0.9375rem; font-weight: 500; line-height: 1.4; overflow-wrap: anywhere; }
+/* One flowing line, so a long part name wraps like a sentence. */
+.parts-list-sub { display: block; font-size: 0.8125rem; line-height: 1.45; color: var(--muted-foreground); overflow-wrap: anywhere; }
+.parts-list-sub .severity-word { font-weight: 500; }
+.parts-list-sub > span + span::before { content: ' · '; white-space: pre; }
+.parts-list-part { min-width: 0; overflow-wrap: anywhere; }
+.parts-list-aside { margin-block-start: 8px; font-size: 0.875rem; color: var(--muted-foreground); }
+.parts-list-aside > summary { justify-content: flex-start; gap: 6px; min-height: 36px; font-weight: 500; }
+.parts-list-aside ul { margin: 0; padding: 0; list-style: none; }
+.parts-list-aside li { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding-block: 6px; border-block-start: 1px solid var(--border); }
+.text-link { border: 0; background: none; padding: 4px 6px; border-radius: var(--radius-control); color: var(--primary); font-weight: 500; }
+.text-link:hover { background: var(--primary-soft); }
+
+.finding-head > .finding-nav { display: flex; flex: none; gap: 2px; margin-inline-start: auto; }
+.finding-actions { display: flex; flex-wrap: wrap; gap: 8px; }
+
+/* The report's facts, ruled like a drawing's title block. */
+.title-block {
+  display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); margin: 24px 0 0;
+  align-self: stretch; max-width: 560px; border: 1px solid var(--border); border-radius: var(--radius);
+}
+.title-block > div { min-width: 0; padding: 8px 12px; border-block-end: 1px solid var(--border); }
+.title-block > div:nth-child(odd) { border-inline-end: 1px solid var(--border); }
+.title-block > div:nth-last-child(-n + 2) { border-block-end: 0; }
+.title-block dt { font-size: 0.75rem; color: var(--muted-foreground); }
+.title-block dd { margin: 3px 0 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 0.8125rem; font-weight: 500; }
+

@@ -1,1 +1,1 @@
-"""RoboDiag VR backend."""
+"""Debrief backend."""

@@ -22,6 +22,19 @@ function fixture() {
 }
 
 describe('original CAD rendering', () => {
+  it('highlights only selected surfaces, including a per-face selection within a faulted part', () => {
+    const { meshes, owners } = fixture();
+    const renderer = new PartRenderer(THREE, meshes, owners);
+    const selected = new Set(meshes.slice(0, 4));
+    const states = new Map<THREE.Mesh, VisualState>(meshes.map(mesh => [mesh, selected.has(mesh) ? 'selected' : 'critical']));
+    renderer.update(states, null, new Set(), () => {});
+    expect(renderer.selectionTargets(selected)).toEqual([renderer.proxies()[0]]);
+    const face = meshes[0]; if (!face) throw new Error('Missing selected face');
+    renderer.update(new Map(meshes.map(mesh => [mesh, mesh === face ? 'selected' : 'critical'])), null, new Set(), () => {});
+    expect(renderer.selectionTargets(new Set([face]))).toEqual([face]);
+    renderer.update(states, new Set(meshes.slice(4)), new Set(), () => {});
+    expect(renderer.selectionTargets(selected)).toEqual([]); renderer.dispose();
+  });
   it('preserves every original vertex, index, normal, node, transform, and material while reducing draws within each part', () => {
     const { root, meshes, owners, material } = fixture();
     const part = root.children[0]; if (!part) throw new Error('Missing fixture part');
@@ -99,5 +112,54 @@ describe('original CAD rendering', () => {
     const special = new PartRenderer(THREE, meshes, owners);
     special.update(new Map(), null, new Set(), () => {});
     expect(special.pickTargets()).toHaveLength(8); special.dispose();
+  });
+
+  it('preserves authored matrices when automatic local matrix updates are disabled', () => {
+    const { meshes, owners } = fixture();
+    const first = meshes[0]; if (!first) throw new Error('Missing source face');
+    first.matrixAutoUpdate = false;
+    first.matrix.makeTranslation(8, 2, -3);
+    const matrix = first.matrix.clone();
+    const renderer = new PartRenderer(THREE, meshes, owners);
+    renderer.update(new Map(), null, new Set(), () => {});
+    expect(first.matrix.equals(matrix)).toBe(true);
+    expect(first.visible).toBe(true);
+    expect(renderer.pickTargets()).toContain(first);
+    renderer.dispose();
+  });
+
+  it('keeps instanced surfaces on their original render path without dropping instances', () => {
+    const { root, meshes, owners } = fixture();
+    const instanced: THREE.Mesh[] = [];
+    for (const mesh of meshes) {
+      const owner = owners.get(mesh); if (!owner) throw new Error('Missing CAD owner');
+      const replacement = new THREE.InstancedMesh(mesh.geometry, mesh.material, 3);
+      replacement.setMatrixAt(1, new THREE.Matrix4().makeTranslation(10, 0, 0));
+      replacement.setMatrixAt(2, new THREE.Matrix4().makeTranslation(20, 0, 0));
+      mesh.removeFromParent(); owner.add(replacement); owners.set(replacement, owner);
+      instanced.push(replacement);
+    }
+    const renderer = new PartRenderer(THREE, instanced, owners);
+    renderer.update(new Map(), null, new Set(), () => {}); root.updateMatrixWorld(true);
+    expect(renderer.proxies()).toHaveLength(0);
+    expect(renderer.pickTargets()).toEqual(instanced);
+    const ray = new THREE.Raycaster(new THREE.Vector3(20.1, 0.1, 2), new THREE.Vector3(0, 0, -1));
+    expect(ray.intersectObjects(renderer.pickTargets(), false).some(hit => hit.instanceId === 2)).toBe(true);
+    renderer.dispose();
+  });
+
+  it('preserves per-surface render layers, culling, order, and callbacks', () => {
+    const { meshes, owners } = fixture();
+    meshes.forEach((mesh, index) => {
+      if (index % 4 === 0) mesh.layers.set(2);
+      if (index % 4 === 1) mesh.frustumCulled = false;
+      if (index % 4 === 2) mesh.renderOrder = 4;
+      if (index % 4 === 3) mesh.onBeforeRender = () => {};
+    });
+    const renderer = new PartRenderer(THREE, meshes, owners);
+    renderer.update(new Map(), null, new Set(), () => {});
+    expect(renderer.proxies()).toHaveLength(0);
+    expect(renderer.pickTargets()).toEqual(meshes);
+    renderer.dispose();
   });
 });

@@ -129,13 +129,13 @@ def test_production_serving_and_asset_errors(tmp_path: Path):
     models = dist / "models/robot"
     models.mkdir(parents=True)
     (dist / "assets").mkdir()
-    (dist / "index.html").write_text("<html>RoboDiag VR</html>")
+    (dist / "index.html").write_text("<html>Debrief</html>")
     (dist / "assets/app.js").write_text("export default 1;")
     (models / "robot.gltf").write_text('{"asset":{"version":"2.0"}}')
     (models / "robot.bin").write_bytes(b"binary-buffer")
     with TestClient(create_app(frontend_dist=dist, models_dir=dist / "models")) as client:
         assert client.get("/").status_code == 200
-        assert "RoboDiag VR" in client.get("/workspace").text
+        assert "Debrief" in client.get("/workspace").text
         assert client.get("/assets/app.js").status_code == 200
         assert (
             client.get("/models/robot/robot.gltf")
@@ -171,3 +171,54 @@ def test_empty_optional_asset_paths_use_defaults_not_working_directory(tmp_path:
         assert client.get("/private-config.txt").status_code == 404
         assert client.get("/models/private-config.txt").status_code == 404
         assert client.get("/api/health").status_code == 200
+
+
+def test_production_discovers_current_models_and_ignores_stale_build_catalog(tmp_path: Path):
+    dist = tmp_path / "dist"
+    models = tmp_path / "team-models"
+    robot = models / "robot"
+    robot.mkdir(parents=True)
+    dist.mkdir()
+    (dist / "index.html").write_text("<html>Debrief</html>")
+    (models / "catalog.json").write_text('{"kind":"ready","url":"/models/robot/old.gltf"}')
+    with TestClient(create_app(frontend_dist=dist, models_dir=models)) as client:
+        response = client.get("/models/catalog.json")
+        assert response.status_code == 200
+        assert response.json() == {"kind": "missing"}
+        assert response.headers["cache-control"] == "no-store"
+        export = robot / "Team 123 #robot.GLB"
+        export.write_bytes(b"team export")
+        assert client.get("/models/catalog.json").json() == {
+            "kind": "ready",
+            "url": "/models/robot/Team%20123%20%23robot.GLB",
+        }
+        export.unlink()
+        nested = robot / "assembly"
+        nested.mkdir()
+        (nested / "new.gltf").write_text("{}")
+        assert client.get("/models/catalog.json").json() == {
+            "kind": "ready",
+            "url": "/models/robot/assembly/new.gltf",
+        }
+        (robot / "second.glb").write_bytes(b"second export")
+        assert client.get("/models/catalog.json").json() == {
+            "kind": "ambiguous",
+            "candidates": ["/models/robot/assembly/new.gltf", "/models/robot/second.glb"],
+        }
+
+
+def test_model_discovery_does_not_follow_symlinks_or_cache_mapping(tmp_path: Path):
+    models = tmp_path / "models"
+    robot = models / "robot"
+    robot.mkdir(parents=True)
+    external = tmp_path / "private"
+    external.mkdir()
+    (external / "private.gltf").write_text("{}")
+    (robot / "private.gltf").symlink_to(external / "private.gltf")
+    (robot / "external").symlink_to(external, target_is_directory=True)
+    (models / "component-map.json").write_text('{"version":1}')
+    with TestClient(create_app(frontend_dist=tmp_path / "dist", models_dir=models)) as client:
+        assert client.get("/models/catalog.json").json() == {"kind": "missing"}
+        assert client.get("/models/robot/private.gltf").status_code == 404
+        assert client.get("/models/robot/external/private.gltf").status_code == 404
+        assert client.get("/models/component-map.json").headers["cache-control"] == "no-cache"

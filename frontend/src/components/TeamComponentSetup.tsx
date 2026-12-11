@@ -16,7 +16,7 @@ export function TeamComponentSetup({ map, nodes, selection, isCAD, onChange, onR
     const link = document.createElement('a'); link.href = url; link.download = 'component-map.json';
     document.body.append(link); link.click(); link.remove();
     window.setTimeout(() => URL.revokeObjectURL(url), 1000);
-    setMessage('Save component-map.json in frontend/public/models/ to share these assignments with the team.');
+    setMessage('Replace the component-map.json beside your robot folder to share these assignments. Reload other browsers after saving it.');
   }
   return <details className="team-setup">
     <summary>Team component setup <span>{isCAD ? `${mappedCount} / ${map.components.length} components mapped` : 'Open Robot CAD to configure'}</span></summary>

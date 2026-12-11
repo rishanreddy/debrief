@@ -1,0 +1,56 @@
+appId: org.frc.debrief
+productName: Debrief
+directories:
+  output: release
+  buildResources: build
+files:
+  - dist/**
+  - package.json
+# The server, the built web app, and the practice robot's roles. A team's own CAD is never shipped.
+extraResources:
+  - from: ../packaging/dist/debrief-server
+    to: server
+  - from: ../frontend/dist
+    to: frontend
+    filter:
+      - "**/*"
+      - "!models/**"
+  - from: ../frontend/public/models/component-map.json
+    to: component-map.json
+
+mac:
+  # The bundled server is built for one processor, so each Mac build targets the runner's.
+  target:
+    - dmg
+    - zip
+  category: public.app-category.education
+  icon: build/icon.png
+  # Not signed, like Matchbook: the first launch needs Right-click > Open.
+  identity: null
+  extendInfo:
+    NSLocalNetworkUsageDescription: Debrief uses your local network only when you turn on headset access, so a Quest on the same Wi-Fi can open your reports.
+
+win:
+  target:
+    - nsis
+  icon: build/icon.png
+  artifactName: ${productName}-${version}-Setup.${ext}
+
+nsis:
+  oneClick: false
+  allowToChangeInstallationDirectory: true
+  createDesktopShortcut: always
+  createStartMenuShortcut: true
+  runAfterFinish: true
+
+linux:
+  target:
+    - AppImage
+  icon: build/icon.png
+  category: Education
+
+publish:
+  provider: github
+  owner: rishanreddy
+  repo: debrief
+  releaseType: draft

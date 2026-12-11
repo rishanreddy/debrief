@@ -1,0 +1,93 @@
+/*
+ * The report as a workbench: one header line, a slim AI status strip, then the robot stage beside an
+ * inspector that holds the parts list and the chosen finding. Dense like a tool, ruled like a drawing.
+ */
+
+/* Header: back, the log's name and facts, and one action. */
+.log-detail { gap: 16px; }
+.report-header { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; align-items: start; gap: 4px 12px; }
+.report-back { margin-block-start: 1px; color: var(--muted-foreground); }
+.report-back:hover { color: var(--foreground); }
+.report-heading { display: flex; flex-direction: column; gap: 4px; min-width: 0; }
+.report-heading h1 { font-size: 1.375rem; line-height: 1.25; letter-spacing: -0.02em; overflow-wrap: anywhere; }
+.report-facts { display: flex; flex-wrap: wrap; align-items: center; font-size: 0.8125rem; line-height: 1.5; color: var(--muted-foreground); }
+.report-facts > span + span::before { content: '·'; margin-inline: 8px; color: var(--border-strong); }
+.report-facts .log-ready { display: inline-flex; align-items: center; gap: 5px; font-size: inherit; font-weight: 500; color: var(--foreground); }
+.report-facts .log-ready svg { width: 14px; height: 14px; }
+.report-note { max-width: 80ch; font-size: 0.8125rem; line-height: 1.5; color: var(--muted-foreground); }
+.report-upload { margin-block-start: 2px; }
+
+/* AI status: a strip, not a panel. A running review shows its real progress along the bottom edge. */
+.review-status:not([data-state='quiet']) { padding: 10px 14px; border-radius: var(--radius); }
+.review-status[data-state='busy'] { gap: 0; padding-block-end: 0; overflow: hidden; }
+.review-status[data-state='busy'] .review-status-main { padding-block-end: 10px; }
+.review-status-main > div:nth-child(2) { display: flex; flex-wrap: wrap; align-items: baseline; gap: 0 10px; }
+.review-status-main h2 { font-size: 0.9375rem; }
+.review-status-main p { margin-block-start: 0; font-size: 0.8125rem; }
+.review-status[data-state='busy'] .review-status-icon { color: var(--primary); }
+.review-progress { height: 2px; margin-inline: -14px; border-radius: 0; }
+.review-progress[data-known]::before { width: var(--progress); animation: none; transition: width 400ms var(--ease-expo); }
+.review-live { border: 0; margin: 0 0 10px; padding: 0; font-size: 0.8125rem; }
+.review-live > summary { justify-content: flex-start; gap: 6px; min-height: 28px; font-weight: 500; color: var(--muted-foreground); }
+.review-live > summary::after { width: 14px; height: 14px; }
+.review-live ul { display: flex; flex-direction: column; margin: 0; padding: 0; list-style: none; border-block-start: 1px solid var(--border); }
+.review-live li { display: flex; flex-direction: column; padding-block: 6px; border-block-end: 1px solid var(--border); }
+.review-live li > span { font-weight: 500; }
+.review-live li > small { color: var(--muted-foreground); }
+.review-status[data-state='busy'] .review-live { margin-block-start: -2px; }
+
+/* The workbench: the stage holds the window's height while the inspector scrolls beside it. */
+@media (min-width: 1101px) { .robot-results-grid { grid-template-columns: minmax(0, 1fr) minmax(360px, 420px); gap: 24px; } }
+.robot-result-model { top: 16px; }
+.robot-result-model .viewer-stage { height: clamp(420px, calc(100dvh - 220px), 860px); }
+
+/* Inspector: one type scale a step below the page, so a finding reads as a tool panel. */
+.report-details .report-view { gap: 12px; }
+.report-view > .log-section-heading h2 { font-size: 1rem; }
+.report-view > .log-hint { font-size: 0.8125rem; }
+.real-finding-detail { gap: 16px; padding-block-start: 16px; font-size: 0.9375rem; line-height: 1.55; }
+.real-finding-detail h3 { font-size: 1.125rem; line-height: 1.3; }
+.real-finding-detail h4, .recorded-observation h4 { margin-block-end: 4px; font-size: 0.8125rem; }
+.finding-cause p { font-size: 1rem; line-height: 1.55; }
+/* The raw log text is evidence, kept quiet below the explanation. */
+.recorded-observation p {
+  padding: 8px 10px; border-radius: var(--radius-control); background: var(--muted); color: var(--muted-foreground);
+  font: 0.8125rem/1.55 var(--font-mono); overflow-wrap: anywhere;
+}
+.no-location { align-items: flex-start; gap: 8px; padding: 0; border: 0; border-radius: 0; font-size: 0.8125rem; line-height: 1.5; }
+.no-location svg { width: 15px; height: 15px; margin-block-start: 2px; }
+.location-sign, .suggested-locations { padding: 14px; gap: 4px 12px; }
+.where-name, .location-sign .confirmed-location { font-size: 1rem; }
+.real-finding-detail ol { gap: 6px; }
+.real-finding-detail ol > li { grid-template-columns: 20px minmax(0, 1fr); gap: 8px; }
+.real-finding-detail ol > li::before { font-size: 0.875rem; }
+.finding-more > summary { min-height: 40px; font-size: 0.875rem; }
+
+@media (max-width: 1100px) {
+  .robot-result-model .viewer-stage { height: clamp(360px, 60dvh, 560px); }
+}
+@media (max-width: 620px) {
+  .report-header { grid-template-columns: auto minmax(0, 1fr); }
+  .report-upload { grid-column: 2; justify-self: start; }
+  .report-heading h1 { font-size: 1.25rem; }
+  /* The list sits right above, so the finding's arrows give their room to the title. */
+  .finding-head > .finding-nav { display: none; }
+}
+
+/* A review with no results yet keeps the workbench's shape: the stage waits, and issues arrive in the list. */
+.pending-workbench { display: grid; grid-template-columns: minmax(0, 1fr) minmax(360px, 420px); gap: 24px; }
+.pending-stage {
+  display: grid; place-content: center; justify-items: center; gap: 10px; min-height: clamp(360px, calc(100dvh - 260px), 760px);
+  border: 1px solid var(--border); border-radius: var(--radius-card); background: var(--stage); color: var(--muted-foreground); font-size: 0.875rem;
+}
+.pending-stage svg { width: 22px; height: 22px; color: var(--primary); }
+.pending-findings { display: flex; flex-direction: column; gap: 10px; }
+.pending-findings h2 { font-size: 1rem; }
+.pending-findings ol { margin: 0; padding: 0; list-style: none; border-block-start: 1px solid var(--border); }
+.pending-findings li { display: grid; grid-template-columns: 32px minmax(0, 1fr); gap: 10px; align-items: start; padding: 10px; border-block-end: 1px solid var(--border); font-size: 0.875rem; font-weight: 500; animation: pending-in 260ms var(--ease-expo); }
+.pending-findings li small { display: block; margin-block-start: 2px; font-weight: 400; color: var(--muted-foreground); }
+.pending-skeleton li { height: 44px; animation: none; background: linear-gradient(90deg, var(--muted), var(--secondary), var(--muted)) 0 0 / 200% 100%; animation: pending-shimmer 1.6s linear infinite; }
+.pending-skeleton li + li { border-block-start: 4px solid var(--background); }
+@keyframes pending-in { from { opacity: 0; transform: translateY(4px); } }
+@keyframes pending-shimmer { to { background-position: -200% 0; } }
+@media (max-width: 1100px) { .pending-workbench { grid-template-columns: minmax(0, 1fr); } .pending-findings { order: -1; } .pending-stage { min-height: 280px; } }

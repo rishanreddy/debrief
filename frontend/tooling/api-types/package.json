@@ -1,0 +1,5 @@
+{
+  "private": true,
+  "description": "Isolated API type generator; the app keeps TypeScript 7.",
+  "dependencies": { "openapi-typescript": "7.13.0", "typescript": "5.9.3" }
+}
