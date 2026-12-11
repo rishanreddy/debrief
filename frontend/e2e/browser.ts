@@ -107,15 +107,31 @@ export function method(scope: Page | Locator, title: string): Locator {
 
 /** The camera's position once any glide has finished: two reads a moment apart agree. */
 export async function settledCamera(page: Page): Promise<number[]> {
+  // A slow software renderer can skip a frame or two mid-glide, so stillness must last a while.
+  const STILL = 4;
   let last: number[] = [];
+  let still = 0;
   await expect.poll(async () => {
     const now = await page.evaluate(() => document.querySelector<Scene>('a-scene')?.camera
       .getWorldPosition(new AFRAME.THREE.Vector3()).toArray() ?? []);
     const same = now.length > 0 && now.length === last.length && now.every((value, index) => Math.abs(value - (last[index] ?? NaN)) < 1e-4);
+    still = same ? still + 1 : 0;
     last = now;
-    return same;
+    return still >= STILL;
   }, { intervals: [150], message: 'The camera should stop moving' }).toBe(true);
   return last;
+}
+
+/**
+ * Wait for the camera to arrive at a position, not just to stop: a slow software renderer can
+ * pause mid-glide long enough to look settled.
+ */
+export async function cameraArrivesAt(page: Page, target: number[], message: string): Promise<void> {
+  await expect.poll(async () => {
+    const now = await page.evaluate(() => document.querySelector<Scene>('a-scene')?.camera
+      .getWorldPosition(new AFRAME.THREE.Vector3()).toArray() ?? []);
+    return now.length === target.length && now.every((value, index) => Math.abs(value - (target[index] ?? NaN)) < 0.005);
+  }, { message, timeout: 10_000 }).toBe(true);
 }
 
 /** Sidebar actions collapse into an accessible dialog on narrow windows. */

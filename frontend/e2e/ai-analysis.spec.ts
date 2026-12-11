@@ -383,6 +383,8 @@ test('a part confirmed once is already confirmed on the next log from the same r
 });
 
 test('the status panel says how much of a large log AI reviewed, and tells a failed review from nothing to review', async ({ page, request }) => {
+  // It reviews a large log several times over, which can pass 45 seconds on a busy runner.
+  test.slow();
   await resetModels();
   await settle(request);
   const sample = logImportSchema.parse(await (await request.post('/api/v1/sessions/sample')).json());

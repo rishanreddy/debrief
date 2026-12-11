@@ -1,6 +1,6 @@
 import AxeBuilder from '@axe-core/playwright';
 import type { Entity, Scene } from 'aframe';
-import { expect, ready, renderMemory, settledCamera, test } from './browser';
+import { cameraArrivesAt, expect, ready, renderMemory, settledCamera, test } from './browser';
 import { installModel, resetModels } from './models';
 
 test.beforeEach(async ({ request }) => {
@@ -53,8 +53,7 @@ test('shape highlights follow the part and camera, with reversible part-only vie
   })).toBe(1);
   expect(await settledCamera(page)).not.toEqual(context);
   await page.getByRole('radio', { name: 'Whole robot', exact: true }).click();
-  const restored = await settledCamera(page);
-  context.forEach((value, index) => expect(restored[index]).toBeCloseTo(value, 2));
+  await cameraArrivesAt(page, context, 'Whole robot should return the camera to the earlier view');
   await page.getByRole('radio', { name: 'Part only', exact: true }).click();
   const scan = await new AxeBuilder({ page }).withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'wcag22aa']).analyze();
   expect(scan.violations).toEqual([]);
