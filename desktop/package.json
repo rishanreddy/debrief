@@ -1,7 +1,7 @@
 {
   "name": "debrief",
   "productName": "Debrief",
-  "version": "1.0.0",
+  "version": "0.1.0-beta.1",
   "description": "See what went wrong with your FRC robot, on your own robot's CAD.",
   "author": "Rishan Reddy",
   "license": "MIT",
