@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { headsetStatusSchema } from '../src/types/headset';
 
-const status = { enabled: true, addresses: [], pairing: null, devices: [] };
+const status = { enabled: true, addresses: [], pairing: null, devices: [], usb: false };
 
 describe('headset addresses from the server', () => {
   it('accepts HTTPS network and loopback addresses with their actual ports', () => {

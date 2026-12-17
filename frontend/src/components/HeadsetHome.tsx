@@ -32,7 +32,7 @@ export function HeadsetHome({ needs, pending = false }: { needs: string | null; 
           <h2 id="prepare-vr-title">Prepare a report</h2>
           <p>Add your original robot CAD and a log on this computer. Debrief checks the log and saves the findings for your headset.</p>
           <Button variant="outline" asChild><Link to="/?view=logs">Choose a robot log<ArrowRight data-icon="inline-end" /></Link></Button>
-          <p className="log-hint">In the headset, choose a saved report and select Enter VR. Use the controllers to browse reports, inspect parts, and read the evidence.</p>
+          <p className="log-hint">In the headset, choose a saved report and select Enter VR. You can also send a report from its page on this computer. Use the controllers to browse reports, inspect parts, and read the evidence.</p>
           <Button variant="ghost" asChild><Link to="/headset">Preview on this computer<ArrowRight data-icon="inline-end" /></Link></Button>
         </section>
       </div>}

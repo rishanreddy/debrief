@@ -9,6 +9,7 @@ import { analysisJobSchema, analysisReportSchema } from '../src/types/analysis';
 import { modelAssetSchema } from '../src/services/modelAssets';
 import { headsetStatusSchema, questCheckSchema } from '../src/types/headset';
 import { importPageSchema, logImportSchema } from '../src/types/logs';
+import { twoIssueEvents } from './events';
 import { canvasPoint, expect, openMoreOptions, sceneText, settled, test } from './browser';
 import { CROWDED_PARTS, installCrowdedModel, installModel, resetModels } from './models';
 import { emulateQuest, isImmersive, pressInVR } from './quest';
@@ -31,24 +32,6 @@ async function settle(request: APIRequestContext) {
     }
     return true;
   }).toBe(true);
-}
-
-/**
- * A Driver Station event file with two issues, a CAN error and a robot-code crash. An event file is
- * a header, then records of a LabVIEW time and text, so a small one can be written here.
- */
-function twoIssueEvents(): Buffer {
-  const lastEpoch = (Date.UTC(2026, 6, 6, 23, 13, 18) - Date.UTC(1904, 0, 1)) / 1000;
-  const header = Buffer.alloc(20);
-  header.writeInt32BE(4, 0); header.writeBigInt64BE(BigInt(lastEpoch), 4);
-  const text = Buffer.from([
-    'FMS Connected:   None - 0:0, Field Time: -100/0/0 0:0:0\n -- FRC Driver Station - Version 26.0',
-    '<TagVersion>1 <time> 03.500 <count> 1 <flags> 1 <Code> -44087 <details> CAN: Message not found <location> frc.robot.Main.main(Main.java:23) <stack> edu.wpi.first.hal.PowerDistributionJNI.getTotalCurrent(Native Method)\n',
-    '<TagVersion>1 <time> 05.000 <count> 1 <flags> 1 <Code> 1 <details> Unhandled exception: java.lang.NullPointerException <location> frc.robot.Robot.robotInit(Robot.java:30) <stack> frc.robot.Robot.robotInit(Robot.java:30)\n',
-  ].join(' '));
-  const record = Buffer.alloc(20);
-  record.writeBigInt64BE(BigInt(lastEpoch), 0); record.writeInt32BE(text.length, 16);
-  return Buffer.concat([header, record, text]);
 }
 
 /** The team's CAD is uploaded first, as in real use; the headset opens the CAD in use. */
@@ -126,9 +109,10 @@ test('a report connects a headset with HTTPS and pairing rather than a computer-
   await page.goto(`/?view=logs&log=${report.session_id}`);
   await openMoreOptions(page);
   await expect(page.getByRole('heading', { name: 'View in a headset', exact: true })).toBeVisible();
-  await expect(page.getByText(/Its 127.0.0.1 or localhost address only works on this computer/)).toBeVisible();
   const access = page.getByRole('region', { name: 'Headset access', exact: true });
+  await access.getByRole('tab', { name: 'Wi-Fi', exact: true }).click();
   await access.getByRole('button', { name: 'Turn on headset access', exact: true }).click();
+  await expect(page.getByText(/Its 127.0.0.1 or localhost address only works on this computer/)).toBeVisible();
   try {
     const status = headsetStatusSchema.parse(await (await request.get('/api/v1/headset')).json());
     expect(status.enabled).toBe(true);
@@ -137,7 +121,7 @@ test('a report connects a headset with HTTPS and pairing rather than a computer-
     expect(new URL(address).protocol).toBe('https:');
     await expect(access.getByRole('link', { name: 'Open address', exact: true }).first()).toHaveAttribute('href', new URL('/headset', address).href);
     await expect(access.getByLabel(/^Pairing code /)).toBeVisible();
-    await expect(page.getByText(/After pairing, choose/)).toContainText(report.filename);
+    await expect(page.getByText(/after pairing, choose/)).toContainText(report.filename);
     await expect(page.getByRole('link', { name: 'Preview on this computer', exact: true })).toHaveAttribute('href', `/headset?report=${report.id}`);
     for (const colorScheme of ['light', 'dark'] as const) {
       await page.emulateMedia({ colorScheme });
@@ -168,6 +152,9 @@ test('the app opens on the log flow, and the headset workspace connects a headse
   await expect(page.getByRole('heading', { name: 'Check your robot', exact: true })).toBeVisible();
   await workspaceAction(page, 'VR workspace');
   await expect(page.getByRole('heading', { name: 'Headset workspace', exact: true })).toBeVisible();
+  // The cable is offered first; Wi-Fi is one choice away and remembered.
+  await expect(page.getByRole('tab', { name: 'USB cable (recommended)', exact: true })).toHaveAttribute('aria-selected', 'true');
+  await page.getByRole('tab', { name: 'Wi-Fi', exact: true }).click();
   await expect(page.getByRole('button', { name: 'Turn on headset access', exact: true })).toBeVisible();
   await expect(page.locator('a-scene')).toHaveCount(0);
   for (const colorScheme of ['light', 'dark'] as const) {
@@ -400,7 +387,7 @@ test('a headset on the network pairs over HTTPS with a code from the computer, t
   await page.goto('/');
   await workspaceAction(page, 'Use a headset');
   const dialog = page.getByRole('main');
-  await expect(dialog.getByText('Headset access is off.')).toBeVisible();
+  await dialog.getByRole('tab', { name: 'Wi-Fi', exact: true }).click();
   await dialog.getByRole('button', { name: 'Turn on headset access' }).click();
   const headsetUrl = (await dialog.locator('.headset-steps code').first().innerText()).trim();
   const address = new URL(headsetUrl).origin;
@@ -460,7 +447,7 @@ test('a headset on the network pairs over HTTPS with a code from the computer, t
     await dialog.getByRole('button', { name: 'Remove Browser' }).click();
     await expect.poll(async () => (await headset.request.get(`${address}/api/v1/headset/reports`)).status()).toBe(401);
     await dialog.getByRole('button', { name: 'Turn off headset access' }).click();
-    await expect(dialog.getByText('Headset access is off.')).toBeVisible();
+    await expect(dialog.getByRole('button', { name: 'Turn on headset access' })).toBeVisible();
     await expect.poll(async () => headsetStatusSchema.parse(await (await request.get('/api/v1/headset')).json()).enabled).toBe(false);
     expect(problems).toEqual([]);
   } finally {

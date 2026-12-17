@@ -4,7 +4,7 @@ import { readFile } from 'node:fs/promises';
 import { resolve } from 'node:path';
 import AxeBuilder from '@axe-core/playwright';
 import { z } from 'zod';
-import { expect, openMoreAboutIssue, openMoreOptions, test, toRobot } from './browser';
+import { CAD_LOAD, expect, openMoreAboutIssue, openMoreOptions, test, toRobot } from './browser';
 import { resetModels, installModel } from './models';
 import { analysisJobSchema, analysisReportSchema, connectionSchema } from '../src/types/analysis';
 import { importPageSchema, logImportSchema } from '../src/types/logs';
@@ -129,7 +129,7 @@ test('real Driver Station messages reach the AI adapter and a cited CAD suggesti
     await page.getByLabel('Choose robot log or CAD files').setInputFiles(fixture(CAN, 'dsevents'));
     await toRobot(page);
     await expect(page.getByRole('heading', { name: 'CAN communication reports need attention', exact: true })).toBeVisible({ timeout: 45_000 });
-    await expect(page.locator('.selection-chip')).toContainText('Power distribution hub');
+    await expect(page.locator('.selection-chip')).toContainText('Power distribution hub', CAD_LOAD);
     await expect(page.locator('.part-selection-bar')).toContainText('Suggested location');
     await expect(page.getByRole('radio', { name: 'Part only', exact: true })).toBeVisible();
     const output = test.info().outputPath();
@@ -145,7 +145,7 @@ test('real Driver Station messages reach the AI adapter and a cited CAD suggesti
     const reports = z.array(analysisReportSchema).parse(await (await request.get(`/api/v1/sessions/${source.id}/reports`)).json());
     expect(reports.some(report => report.findings.some(finding => finding.origin === 'rule' && finding.suggested_parts.length))).toBe(true);
     expect(state.calls).toBeGreaterThan(0); expect(state.calls).toBeLessThanOrEqual(4); expect(state.errors).toEqual([]);
-    const before = state.calls; await page.reload(); await expect(page.locator('.selection-chip')).toContainText('Power distribution hub'); expect(state.calls).toBe(before);
+    const before = state.calls; await page.reload(); await expect(page.locator('.selection-chip')).toContainText('Power distribution hub', CAD_LOAD); expect(state.calls).toBe(before);
     await request.post(`/api/v1/ai/connections/${connection.id}/disconnect`, { data: {} });
   } finally {
     // A failed check must not leave this model connected for the journeys that run after it.

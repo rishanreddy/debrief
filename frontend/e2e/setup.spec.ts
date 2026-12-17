@@ -1,4 +1,4 @@
-import { workspaceAction } from './browser';
+import { CAD_LOAD, workspaceAction } from './browser';
 import { chatCompletion } from './modelServer';
 import { createServer } from 'node:http';
 import { resolve } from 'node:path';
@@ -108,10 +108,10 @@ test('first launch guides AI and original CAD setup, resumes after reload, and s
     expect(state.mode).toBe('automatic');
     await page.getByLabel('Choose robot log or CAD files').setInputFiles(resolve(import.meta.dirname, '../../backend/tests/fixtures/ds/2025_08_07 18_25_32 Thu.dsevents'));
     await toRobot(page);
-    await expect(page.locator('.selection-chip')).toContainText('Power distribution hub', { timeout: 45_000 });
+    await expect(page.locator('.selection-chip')).toContainText('Power distribution hub', CAD_LOAD);
     expect(calls.reviews).toBeGreaterThan(0); expect(calls.errors).toEqual([]);
     const before = calls.reviews; await page.reload();
-    await expect(page.locator('.selection-chip')).toContainText('Power distribution hub'); expect(calls.reviews).toBe(before);
+    await expect(page.locator('.selection-chip')).toContainText('Power distribution hub', CAD_LOAD); expect(calls.reviews).toBe(before);
     await workspaceAction(page, 'Robot setup');
     await expect(page.getByRole('heading', { name: 'Set up Debrief', exact: true })).toBeVisible();
   } finally { await new Promise<void>((resolve, reject) => server.close(error => error ? reject(error) : resolve())); }

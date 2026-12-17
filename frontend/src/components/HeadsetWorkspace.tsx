@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { Link } from 'react-router-dom';
 import type { RobotSceneController } from '../aframe/RobotSceneController';
@@ -36,6 +36,13 @@ export function HeadsetWorkspace({ target, reports, library, local, onReport, on
   const applied = useRef('');
   const practice = target.kind === 'practice';
   const reportId = target.kind === 'report' ? target.id : null;
+  // Clears the last report's findings and location before another one is shown.
+  function leaveReport(next: string | null) {
+    controller.current?.prepareReportChange(); setActiveId(null); applied.current = ''; current.current = next;
+  }
+  // The computer (or Back) can change the report too. A layout effect runs before the viewer's own.
+  const current = useRef(reportId);
+  useLayoutEffect(() => { if (current.current !== reportId) leaveReport(reportId); });
   const diagnostics = useDiagnostics(practice);
   const report = useQuery({ queryKey: ['analysis-report', reportId], enabled: reportId !== null,
     queryFn: ({ signal }) => { if (!reportId) throw new Error('Choose a saved report.'); return analysisApi.report(reportId, signal); } });
@@ -76,10 +83,10 @@ export function HeadsetWorkspace({ target, reports, library, local, onReport, on
   useEffect(() => { if (!practice) controller.current?.showFinding(sceneId); }, [practice, sceneId, kind]);
   function chooseReport(id: string) {
     if (!reports.some(item => item.id === id)) return;
-    controller.current?.prepareReportChange(); setActiveId(null); applied.current = ''; onReport(id);
+    leaveReport(id); onReport(id);
   }
   function choosePractice() {
-    controller.current?.prepareReportChange(); setActiveId(null); applied.current = ''; onPractice();
+    leaveReport(null); onPractice();
   }
   async function activate(id: string) {
     const result = await diagnostics.activate(id);

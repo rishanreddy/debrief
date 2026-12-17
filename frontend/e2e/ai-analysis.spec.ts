@@ -7,7 +7,7 @@ import type { APIRequestContext } from '@playwright/test';
 import { z } from 'zod';
 import { aiDefaultSchema, analysisJobSchema, analysisReportSchema, connectionSchema } from '../src/types/analysis';
 import { importPageSchema, logImportSchema } from '../src/types/logs';
-import { expect, openMoreAboutIssue, openMoreOptions, test, toRobot, method } from './browser';
+import { CAD_LOAD, expect, method, openMoreAboutIssue, openMoreOptions, test, toRobot } from './browser';
 import { installModel, resetModels } from './models';
 import { modelAssetSchema } from '../src/services/modelAssets';
 
@@ -167,7 +167,7 @@ test('connect AI once, drop a log with the robot CAD, and the review and part lo
     await expect(locations).toContainText('Suggested by AI');
     await expect(page.getByText(/Blue marks a suggested part/)).toBeVisible();
     // The part is already selected on the original model.
-    await expect(page.getByRole('region', { name: 'Robot workspace', exact: true }).locator('.selection-chip')).toContainText('Intake controller');
+    await expect(page.getByRole('region', { name: 'Robot workspace', exact: true }).locator('.selection-chip')).toContainText('Intake controller', CAD_LOAD);
     await page.screenshot({ path: testInfo.outputPath('ai-review-desktop.png'), fullPage: true });
     await page.setViewportSize({ width: 390, height: 844 });
     await page.screenshot({ path: testInfo.outputPath('ai-review-phone.png'), fullPage: true });
@@ -220,7 +220,7 @@ test('connect AI once, drop a log with the robot CAD, and the review and part lo
     expect(detailPosition.y).toBeLessThan(modelPosition.y);
     await page.getByRole('button', { name: 'Show on robot', exact: true }).click();
     await expect(robot).toBeFocused();
-    await expect(page.getByRole('region', { name: 'Robot workspace', exact: true }).locator('.selection-chip')).toContainText('Intake controller');
+    await expect(page.getByRole('region', { name: 'Robot workspace', exact: true }).locator('.selection-chip')).toContainText('Intake controller', CAD_LOAD);
     await page.getByRole('button', { name: 'Back to finding', exact: true }).click();
     await expect(details).toBeFocused();
     expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);

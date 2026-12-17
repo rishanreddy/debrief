@@ -33,6 +33,7 @@ from .services.analysis_storage import AnalysisStorage
 from .services.demo_diagnostics import DemoDiagnostics
 from .services.headset import Headset
 from .services.headset_gate import ADMITTED
+from .services.headset_usb import Adb
 from .services.log_storage import LogStorage
 from .services.model_catalog import discover_robot_model
 
@@ -158,6 +159,8 @@ def create_app(
             app.state.log_storage.directory,
             host=os.getenv("DEBRIEF_HEADSET_HOST", "0.0.0.0"),  # noqa: S104 - the headset must reach it
             port=int(os.getenv("DEBRIEF_HEADSET_PORT", "8443")),
+            usb_port=int(os.getenv("DEBRIEF_HEADSET_USB_PORT", "8444")),
+            adb=Adb(app.state.log_storage.directory, configured=os.getenv("DEBRIEF_ADB")),
         )
         log_file = keep_log_file(app.state.log_storage.directory)
         ensure_worker()

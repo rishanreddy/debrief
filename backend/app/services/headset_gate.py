@@ -1,8 +1,9 @@
-"""The only door from the network. Everything is refused unless it is listed here.
+"""The only door for a headset. Everything is refused unless it is listed here.
 
-A headset on the same Wi-Fi reaches Debrief through this wrapper and nothing else. The page
-itself is public. Saved reports and CAD need the cookie a headset receives when it pairs, and
-even then only these read-only routes (plus the demo robot and its own measurements) are open.
+A headset, whether on the same Wi-Fi or on a USB cable, reaches Debrief through this wrapper and
+nothing else. The page itself is public. Saved reports and CAD need the cookie a headset receives
+when it pairs, and even then only these read-only routes (plus the demo robot and its own
+measurements) are open.
 """
 
 import ipaddress
@@ -10,9 +11,10 @@ import json
 import re
 from collections.abc import Callable
 from http.cookies import CookieError, SimpleCookie
-from typing import Any
+from typing import Any, Literal
 
 ADMITTED = "debrief.headset"
+DOOR = "debrief.headset.door"
 # Kept from before the rename, so headsets that are already paired stay paired.
 COOKIE = "robodiag_headset"
 MAX_BODY = 64 * 1024
@@ -37,8 +39,10 @@ PUBLIC = [
     rule("GET", r"/api/v1/headset/me"),
     rule("POST", r"/api/v1/headset/pair"),
 ]
+# A one-time link is only ever opened over the cable.
+USB_PUBLIC = [rule("POST", r"/api/v1/headset/pair-usb")]
 PAIRED = [
-    rule("GET", r"/api/v1/headset/reports"),
+    rule("GET", r"/api/v1/headset/(reports|shown)"),
     rule("GET", rf"/api/v1/reports/{IDENTITY}"),
     rule("GET", r"/api/v1/robot-model"),
     rule("GET", rf"/api/v1/sessions/{IDENTITY}/revisions"),
@@ -74,9 +78,16 @@ def trusted_host(value: str) -> bool:
 
 
 class HeadsetGate:
-    def __init__(self, app: Callable[..., Any], authenticate: Callable[[str | None], dict | None]):
+    def __init__(
+        self,
+        app: Callable[..., Any],
+        authenticate: Callable[[str | None], dict | None],
+        *,
+        door: Literal["wifi", "usb"] = "wifi",
+    ):
         self.app = app
         self.authenticate = authenticate
+        self.door = door
 
     async def __call__(self, scope: dict, receive: Callable, send: Callable) -> None:
         if scope["type"] != "http":
@@ -88,7 +99,8 @@ class HeadsetGate:
             name.decode("latin-1"): value.decode("latin-1") for name, value in scope["headers"]
         }
         method, path, host = scope["method"], scope["path"], headers.get("host", "")
-        if not trusted_host(host):
+        usb = self.door == "usb"
+        if not (address_host(host) in ("localhost", "127.0.0.1") if usb else trusted_host(host)):
             return await self.reply(
                 send, 421, "Open Debrief at the address shown on your computer."
             )
@@ -97,7 +109,7 @@ class HeadsetGate:
         if path == "/" and method in ("GET", "HEAD"):
             return await self.reply(send, 307, "", [(b"location", b"/headset")])
         device = None
-        if matches(PUBLIC, method, path):
+        if matches(PUBLIC, method, path) or (usb and matches(USB_PUBLIC, method, path)):
             allowed = True
         elif matches(PAIRED, method, path):
             device = self.authenticate(self.cookie(headers.get("cookie", "")))
@@ -113,7 +125,9 @@ class HeadsetGate:
         if method not in ("GET", "HEAD"):
             origin, site = headers.get("origin"), headers.get("sec-fetch-site")
             length = headers.get("content-length", "")
-            if (origin and origin != f"https://{host}") or site not in (
+            # The cable is plain HTTP to the headset's own localhost, which browsers trust.
+            scheme = "http" if usb else "https"
+            if (origin and origin != f"{scheme}://{host}") or site not in (
                 None,
                 "same-origin",
                 "none",
@@ -121,7 +135,8 @@ class HeadsetGate:
                 return await self.reply(send, 403, "Open Debrief from its own page.")
             if not length.isdigit() or int(length) > MAX_BODY:
                 return await self.reply(send, 413, "That request is too large.")
-        await self.app({**scope, ADMITTED: device["id"] if device else ""}, receive, send)
+        admitted = {ADMITTED: device["id"] if device else "", DOOR: self.door}
+        await self.app({**scope, **admitted}, receive, send)
 
     @staticmethod
     def cookie(header: str) -> str | None:

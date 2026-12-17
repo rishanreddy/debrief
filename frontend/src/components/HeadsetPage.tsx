@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { Link, useSearchParams } from 'react-router-dom';
 import { z } from 'zod';
@@ -35,10 +35,30 @@ function PairForm({ onPaired }: { onPaired: () => Promise<unknown> }) {
   </form>;
 }
 
+/** The one-time part of the link a computer opens on a headset over USB. */
+function linkTicket(): string | null {
+  return new URLSearchParams(window.location.hash.slice(1)).get('usb');
+}
+
 export function HeadsetPage() {
   const [parameters, setParameters] = useSearchParams();
   const client = useQueryClient();
   const me = useQuery({ queryKey: ['headset-me'], queryFn: ({ signal }) => headsetApi.me(signal), retry: false, refetchInterval: 30_000 });
+  const [ticket] = useState(linkTicket);
+  // A query rather than an effect, so the one-time ticket is only ever sent once.
+  const link = useQuery({ queryKey: ['headset-link', ticket], enabled: ticket !== null && me.data?.paired === false,
+    retry: false, staleTime: Infinity, gcTime: Infinity, queryFn: async () => {
+      await headsetApi.pairUsb(ticket ?? '');
+      const result = await me.refetch();
+      if (!result.data?.paired) throw new Error('This browser did not keep the pairing. Allow cookies for this page, then try again.');
+      return true;
+    } });
+  // The ticket is spent; keep it out of the address bar and history.
+  useEffect(() => {
+    if (ticket) window.history.replaceState(window.history.state, '', window.location.pathname + window.location.search);
+  }, [ticket]);
+  const cable = window.location.hostname === 'localhost' && me.data?.local === false;
+  const connecting = ticket !== null && me.data?.paired === false && !link.error;
   const reports = useQuery({ queryKey: ['headset-reports'], enabled: me.data?.paired === true,
     queryFn: ({ signal }) => headsetApi.reports(signal), refetchInterval: 15_000 });
   // The headset chooses a log's latest report. Detailed revision history stays in the computer tools.
@@ -49,6 +69,19 @@ export function HeadsetPage() {
       seen.add(report.session_id); return true;
     });
   }, [reports.data]);
+  const shown = useQuery({ queryKey: ['headset-shown'], enabled: me.data?.paired === true && !me.data.local,
+    refetchInterval: 3000, refetchIntervalInBackground: true, queryFn: ({ signal }) => headsetApi.shown(signal) });
+  const seen = useRef<number | null>(null);
+  const refetchReports = reports.refetch;
+  useEffect(() => {
+    if (!shown.data) return;
+    // The first answer is what was sent before this page opened; only later ones are requests.
+    const asked = seen.current !== null && seen.current !== shown.data.sequence;
+    seen.current = shown.data.sequence;
+    if (!asked || !shown.data.report_id) return;
+    void refetchReports();
+    setParameters({ report: shown.data.report_id });
+  }, [shown.data, refetchReports, setParameters]);
   const signOut = useMutation({ mutationFn: headsetApi.signOut, onSuccess: async () => {
     client.removeQueries({ queryKey: ['headset-reports'] });
     client.removeQueries({ queryKey: ['analysis-report'] });
@@ -68,8 +101,13 @@ export function HeadsetPage() {
     <h1>Debrief on your headset</h1>
     {me.isPending && <p role="status">Opening Debrief...</p>}
     {me.error && <ErrorNotice error={me.error} title="Debrief could not be reached" onRetry={() => { void me.refetch(); }} />}
-    {me.data && !me.data.paired && <>
-      <p className="headset-lead">On your computer, open Debrief and select Turn on headset access. Enter its code here to connect.</p>
+    {connecting && <p role="status">Connecting this headset...</p>}
+    {me.data && !me.data.paired && !connecting && cable && <>
+      {link.error && <ErrorNotice error={link.error} title="This headset could not be connected" />}
+      <p className="headset-lead">On your computer, open Review in VR and press Open on headset.</p>
+    </>}
+    {me.data && !me.data.paired && !connecting && !cable && <>
+      <p className="headset-lead">On your computer, open Review in VR, choose Wi-Fi, and turn on headset access. Enter its code here to connect.</p>
       <PairForm onPaired={async () => {
         const result = await me.refetch();
         if (!result.data?.paired) throw new Error('This browser did not keep the pairing. Allow cookies for this page, then try a new code.');
