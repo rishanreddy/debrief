@@ -4,10 +4,15 @@ name: Release the desktop app
 # (Apple Silicon and Intel), Windows, and Linux into a draft release. A version with a
 # suffix, such as v1.0.0-beta.1, is marked Pre-release. There is no Apple Developer ID, so a Mac
 # needs the xattr command from the README on first launch.
+#
+# Every pull request runs the same checks and builds all four installers without publishing
+# them, so a release does not fail on something a pull request could have shown.
 on:
   push:
     tags:
       - v*.*.*
+  pull_request:
+  workflow_dispatch:
 
 permissions:
   contents: read
@@ -25,6 +30,7 @@ jobs:
         with:
           persist-credentials: false
       - name: The tag matches the app version
+        if: github.ref_type == 'tag'
         run: |
           app="$(node -p 'require("./desktop/package.json").version')"
           if [ "${GITHUB_REF_NAME#v}" != "$app" ]; then
@@ -54,6 +60,7 @@ jobs:
 
   draft:
     needs: verify
+    if: github.ref_type == 'tag'
     runs-on: ubuntu-latest
     permissions:
       contents: write
@@ -78,7 +85,9 @@ jobs:
           fi
 
   build:
-    needs: draft
+    needs: [verify, draft]
+    # Without a tag there is no draft to wait for.
+    if: ${{ !cancelled() && needs.verify.result == 'success' && needs.draft.result != 'failure' }}
     runs-on: ${{ matrix.os }}
     timeout-minutes: 45
     permissions:
@@ -87,8 +96,6 @@ jobs:
       fail-fast: false
       matrix:
         os: [macos-latest, macos-15-intel, windows-latest, ubuntu-latest]
-    env:
-      GH_TOKEN: ${{ github.token }}
     defaults:
       run:
         shell: bash
@@ -120,4 +127,14 @@ jobs:
       - name: Build the server as one executable and check it reviews a real log
         run: npm run server --prefix desktop
       - name: Build the installer and add it to the draft release
+        if: github.ref_type == 'tag'
+        env:
+          GH_TOKEN: ${{ github.token }}
         run: npm run release --prefix desktop
+      - name: Build the installer without publishing it
+        if: github.ref_type != 'tag'
+        working-directory: desktop
+        run: npm run build && npx --no-install electron-builder --publish never
+      - name: The Mac app is sealed
+        if: runner.os == 'macOS'
+        run: codesign --verify --deep --strict desktop/release/mac*/Debrief.app
