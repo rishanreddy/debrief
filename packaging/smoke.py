@@ -13,6 +13,7 @@ import sys
 import tempfile
 import threading
 import time
+import urllib.error
 import urllib.request
 import uuid
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
@@ -91,11 +92,20 @@ class StandInModel(BaseHTTPRequestHandler):
 
 
 def review(base: str, session: str, body: dict, key: str) -> dict:
-    job = call(
-        f"{base}/api/v1/sessions/{session}/analyses",
-        json.dumps(body).encode(),
-        {"Content-Type": "application/json", "Idempotency-Key": key},
-    )["id"]
+    def submit() -> str | None:
+        try:
+            return call(
+                f"{base}/api/v1/sessions/{session}/analyses",
+                json.dumps(body).encode(),
+                {"Content-Type": "application/json", "Idempotency-Key": key},
+            )["id"]
+        except urllib.error.HTTPError as error:
+            # Importing a log queues a basic check of its own, which may still be running.
+            if error.code != 409:
+                raise
+            return None
+
+    job = wait(submit, 90, "the log stayed busy with another check")
     report = wait(
         lambda: call(f"{base}/api/v1/jobs/{job}")["report_id"], 90, "the review did not finish"
     )
