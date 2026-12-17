@@ -19,7 +19,8 @@ permissions:
 
 concurrency:
   group: release-${{ github.ref }}
-  cancel-in-progress: false
+  # A newer push replaces an older rehearsal; a release is never interrupted.
+  cancel-in-progress: ${{ github.ref_type != 'tag' }}
 
 jobs:
   verify:
@@ -134,6 +135,10 @@ jobs:
       - name: Build the installer without publishing it
         if: github.ref_type != 'tag'
         working-directory: desktop
+        env:
+          # electron-builder skips signing on pull requests; the tagged build signs, so this must.
+          # Signing is ad hoc, with no certificate or secret to expose.
+          CSC_FOR_PULL_REQUEST: 'true'
         run: npm run build && npx --no-install electron-builder --publish never
       - name: The Mac app is sealed
         if: runner.os == 'macOS'
