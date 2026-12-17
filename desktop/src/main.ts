@@ -13,6 +13,8 @@ import log from 'electron-log/main';
 import { autoUpdater } from 'electron-updater';
 
 const RELEASES = 'https://github.com/rishanreddy/debrief/releases';
+// The browser keeps settings per address, so the server should be on the same port every time.
+const PREFERRED_PORT = 47813;
 // While developing, the repository is next to this folder and the server runs through uv.
 const repository = resolve(__dirname, '..', '..');
 let server: ChildProcess | null = null;
@@ -26,16 +28,21 @@ function resource(...parts: string[]): string {
   return app.isPackaged ? join(process.resourcesPath, ...parts) : join(repository, ...parts);
 }
 
-/** A free port on this computer only. */
-function freePort(): Promise<number> {
+/** The wanted port on this computer only, or with 0 any free one. */
+function probePort(wanted: number): Promise<number> {
   return new Promise((done, fail) => {
     const probe = createServer();
     probe.once('error', fail);
-    probe.listen(0, '127.0.0.1', () => {
+    probe.listen(wanted, '127.0.0.1', () => {
       const address = probe.address();
       probe.close(() => (address && typeof address === 'object' ? done(address.port) : fail(new Error('No free port'))));
     });
   });
+}
+
+/** The usual port, or another one if a different program is using it. */
+function freePort(): Promise<number> {
+  return probePort(PREFERRED_PORT).catch(() => probePort(0));
 }
 
 /** Apps opened from the Dock or Start menu get a short PATH; add where OpenCode is usually installed. */
@@ -93,6 +100,7 @@ async function waitUntilReady(url: string): Promise<void> {
     try {
       if ((await fetch(`${url}/api/health`)).ok) return;
     } catch { /* Not listening yet. */ }
+    if (quitting) return;
     await new Promise(done => setTimeout(done, 400));
   }
   throw new Error('Debrief did not start within two minutes.');
@@ -117,10 +125,12 @@ async function open(): Promise<void> {
   window.webContents.session.setPermissionRequestHandler((_contents, permission, grant) => grant(permission === 'clipboard-sanitized-write'));
   await window.loadURL(STARTING);
   const port = await freePort();
+  // The window can be closed while Debrief is still starting.
+  if (quitting) return;
   const url = `http://127.0.0.1:${port}`;
   server = startServer(port);
   await waitUntilReady(url);
-  await window.loadURL(url);
+  await window?.loadURL(url);
 }
 
 function checkForUpdates(): void {
@@ -130,12 +140,12 @@ function checkForUpdates(): void {
     void autoUpdater.checkForUpdatesAndNotify().catch(error => log.warn('Update check failed', error));
     return;
   }
-  // An unsigned Mac app cannot replace itself, so the team is told and sent to the download.
+  // A Mac app without a Developer ID cannot replace itself, so the team is told and sent to the download.
   autoUpdater.autoDownload = false;
   autoUpdater.once('update-available', async info => {
     const choice = await dialog.showMessageBox({
       type: 'info', buttons: ['Download', 'Later'], defaultId: 0,
-      message: `Debrief ${info.version} is available.`, detail: 'Download it, then replace Debrief in your Applications folder.',
+      message: `Debrief ${info.version} is available.`, detail: 'Download it, replace Debrief in your Applications folder, then run this in Terminal:\n\nxattr -dr com.apple.quarantine /Applications/Debrief.app',
     });
     if (choice.response === 0) void shell.openExternal(RELEASES);
   });
@@ -166,6 +176,8 @@ if (!app.requestSingleInstanceLock()) {
       checkForUpdates();
     } catch (error) {
       log.error(error);
+      // Closing the window during startup is not a failure.
+      if (quitting) return;
       dialog.showErrorBox('Debrief could not start', `${error instanceof Error ? error.message : String(error)}\n\nLog file: ${log.transports.file.getFile().path}`);
       quitting = true;
       stopServer();

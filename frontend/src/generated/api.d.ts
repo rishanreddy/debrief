@@ -1630,7 +1630,7 @@ export interface components {
             app: string;
             /**
              * Version
-             * @default 0.1.0-beta.1
+             * @default 0.1.0-beta.2
              */
             version: string;
             /**
@@ -2126,7 +2126,7 @@ export interface components {
             status: "ready" | "not_ready";
             /**
              * Version
-             * @default 0.1.0-beta.1
+             * @default 0.1.0-beta.2
              */
             version: string;
             /** Checks */

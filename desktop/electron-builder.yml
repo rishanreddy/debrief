@@ -25,8 +25,10 @@ mac:
     - zip
   category: public.app-category.education
   icon: build/icon.png
-  # Not signed, like Matchbook: the first launch needs Right-click > Open.
-  identity: null
+  # No Developer ID, so the app is signed ad hoc. That seals the bundle; without it macOS calls
+  # a download damaged. The hardened runtime would stop an ad-hoc app loading its own libraries.
+  identity: "-"
+  hardenedRuntime: false
   extendInfo:
     NSLocalNetworkUsageDescription: Debrief uses your local network only when you turn on headset access, so a Quest on the same Wi-Fi can open your reports.
 
