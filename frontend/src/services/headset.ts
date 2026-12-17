@@ -1,6 +1,7 @@
 import { z } from 'zod';
 import { request } from './logs';
-import { headsetIdentitySchema, headsetReportSchema, headsetStatusSchema, questCheckSchema, type QuestCheckInput } from '../types/headset';
+import { headsetIdentitySchema, headsetReportSchema, headsetStatusSchema, questCheckSchema, showResultSchema, shownReportSchema,
+  usbStatusSchema, type QuestCheckInput } from '../types/headset';
 
 const root = '/api/v1/headset';
 const detail = z.object({ detail: z.string() });
@@ -30,5 +31,11 @@ export const headsetApi = {
   me: (signal: AbortSignal) => request(`${root}/me`, headsetIdentitySchema, { signal }),
   pair: (code: string) => act(`${root}/pair`, post({ code })),
   signOut: () => act(`${root}/sign-out`, post()),
+  usb: (signal: AbortSignal) => request(`${root}/usb`, usbStatusSchema, { signal }),
+  openUsb: (serial: string, report: string | null) => request(`${root}/usb/open`, usbStatusSchema,
+    { ...post({ serial, report_id: report }), signal: AbortSignal.timeout(60_000) }),
+  pairUsb: (ticket: string) => act(`${root}/pair-usb`, post({ ticket })),
+  show: (report: string) => request(`${root}/show`, showResultSchema, post({ report_id: report })),
+  shown: (signal: AbortSignal) => request(`${root}/shown`, shownReportSchema, { signal }),
   reports: (signal: AbortSignal) => request(`${root}/reports`, z.array(headsetReportSchema), { signal }),
 };

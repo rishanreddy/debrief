@@ -151,6 +151,11 @@ def main(server: Path = SERVER, dist: Path = DIST) -> None:
             env={
                 "DEBRIEF_DETECT_LOCAL_AI": "0",
                 "PATH": "",
+                # `adb` keeps its keys in the home folder. A spare port keeps it apart from any
+                # adb server already running here, and `disable` below stops the one it starts.
+                "HOME": scratch,
+                "USERPROFILE": scratch,
+                "ANDROID_ADB_SERVER_PORT": str(free_port()),
                 **{
                     key: os.environ[key]
                     for key in ("SYSTEMROOT", "TEMP", "TMP")
@@ -165,6 +170,11 @@ def main(server: Path = SERVER, dist: Path = DIST) -> None:
             with urllib.request.urlopen(f"{base}/", timeout=10) as page:  # noqa: S310
                 if b'<div id="root">' not in page.read():
                     raise SystemExit("Smoke test failed: the app page was not served")
+            # A headset connects over USB through the bundled adb, so it must run from the build.
+            usb = call(f"{base}/api/v1/headset/usb")
+            if not usb["available"] or usb["problem"]:
+                raise SystemExit(f"Smoke test failed: the bundled adb did not run ({usb})")
+            call(f"{base}/api/v1/headset/disable", b"{}", {"Content-Type": "application/json"})
             boundary = uuid.uuid4().hex
             body = (
                 (

@@ -28,6 +28,44 @@ class HeadsetStatus(ApiModel):
     devices: list[HeadsetDevice]
     certificate_sha256: str | None = None
     problem: str | None = None
+    # A headset is being served over its USB cable.
+    usb: bool = False
+
+
+class UsbHeadset(ApiModel):
+    serial: str
+    name: str
+    state: Literal["ready", "unauthorized", "offline", "no_permission"]
+
+
+class UsbStatus(ApiModel):
+    # False only when this copy of Debrief has no `adb` to use.
+    available: bool
+    devices: list[UsbHeadset]
+    connected: str | None
+    problem: str | None = None
+
+
+class UsbOpenInput(ApiModel):
+    serial: str | None = Field(default=None, max_length=64)
+    report_id: UUID | None = None
+
+
+class UsbPairInput(ApiModel):
+    ticket: str = Field(min_length=20, max_length=100, pattern=r"^[A-Za-z0-9_-]+$")
+
+
+class ShowInput(ApiModel):
+    report_id: UUID
+
+
+class ShowResult(ApiModel):
+    watching: bool
+
+
+class ShownReport(ApiModel):
+    report_id: UUID | None
+    sequence: int
 
 
 class PairInput(ApiModel):

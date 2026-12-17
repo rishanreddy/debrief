@@ -87,6 +87,9 @@ export const openMoreOptions = (page: Page) => openRow(page, 'More options', 'de
 /** ...and everything optional about the shown issue behind another. */
 export const openMoreAboutIssue = (page: Page) => openRow(page, 'More about this issue', 'details.finding-more');
 
+/** For the first highlight: the 3D engine and CAD load on demand, slowly on a busy computer. */
+export const CAD_LOAD = { timeout: 45_000 };
+
 /** A saved log opens on one page: the robot beside its findings. Its address appears once it is saved. */
 export async function toRobot(page: Page): Promise<void> {
   await expect(page).toHaveURL(/log=/);

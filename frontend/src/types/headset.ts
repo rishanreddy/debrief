@@ -8,8 +8,21 @@ export const headsetStatusSchema = z.object({
   enabled: z.boolean(), addresses: z.array(z.url({ protocol: /^https$/ })),
   pairing: z.object({ code: z.string(), expires_in_seconds: z.number().int() }).nullable(),
   devices: z.array(deviceSchema), certificate_sha256: z.string().nullable().optional(), problem: z.string().nullable().optional(),
+  usb: z.boolean(),
 }) satisfies z.ZodType<components['schemas']['HeadsetStatus']>;
 export type HeadsetStatus = z.infer<typeof headsetStatusSchema>;
+
+export const usbStatusSchema = z.object({
+  available: z.boolean(),
+  devices: z.array(z.object({ serial: z.string(), name: z.string(), state: z.enum(['ready', 'unauthorized', 'offline', 'no_permission']) })),
+  connected: z.string().nullable(), problem: z.string().nullable().optional(),
+}) satisfies z.ZodType<components['schemas']['UsbStatus']>;
+export type UsbStatus = z.infer<typeof usbStatusSchema>;
+
+export const showResultSchema = z.object({ watching: z.boolean() }) satisfies z.ZodType<components['schemas']['ShowResult']>;
+export const shownReportSchema = z.object({
+  report_id: z.uuid().nullable(), sequence: z.number().int(),
+}) satisfies z.ZodType<components['schemas']['ShownReport']>;
 
 export const headsetIdentitySchema = z.object({
   paired: z.boolean(), name: z.string().nullable().optional(), local: z.boolean(),

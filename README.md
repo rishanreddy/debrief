@@ -117,10 +117,28 @@ Windows and Linux update themselves. On a Mac, Debrief tells you when a new vers
 ## Headset
 
 You don't install anything on the Quest. Debrief runs in **Quest Browser**, which is built into
-the headset, and uses WebXR for the VR view.
+the headset, and uses WebXR for the VR view. Add your robot model and check a log first, then
+connect with a USB cable or over Wi-Fi.
 
-1. On the computer, open **Review in VR** and choose **Turn on headset access**. This step
-   unlocks after you add your robot model and check a log.
+### USB cable (recommended)
+
+No Wi-Fi and no certificate warning, so it also works at events where team Wi-Fi is restricted.
+
+1. Once for each headset, turn on
+   [developer mode](https://developers.meta.com/horizon/documentation/native/android/mobile-device-setup/)
+   in the Meta Horizon app on your phone.
+2. Plug the Quest into the computer with a USB cable that carries data, not only power.
+3. Put the headset on and allow USB debugging. Tick **Always allow from this computer**.
+4. On the computer, open **Review in VR**, choose **USB cable**, and press **Open on headset**.
+5. Put the headset on, choose a report, and select **Enter VR**. Keep the cable plugged in.
+
+If the headset never appears, try another cable. On Windows you may need
+[Meta's USB driver](https://developers.meta.com/horizon/downloads/package/oculus-adb-drivers/), and
+on Linux the [Android USB rules](https://developer.android.com/studio/run/device).
+
+### Wi-Fi
+
+1. On the computer, open **Review in VR**, choose **Wi-Fi**, and select **Turn on headset access**.
 2. Put the Quest on the same Wi-Fi network and open the `https://` address Debrief shows in
    Quest Browser.
 3. The browser warns once that the connection is not private, because Debrief makes its own
@@ -128,7 +146,12 @@ the headset, and uses WebXR for the VR view.
 4. Enter the one-time pairing code, choose a report, and select **Enter VR**.
 
 If the page will not load at all, allow Debrief through the computer's firewall. If you see the
-certificate warning, the headset has reached Debrief. Turn headset access off when you're done.
+certificate warning, the headset has reached Debrief. FRC event rules limit team Wi-Fi, so use the
+cable at competitions.
+
+Either way, **Show this report on the headset** (under a report on the computer) switches the
+headset to it, even while you're in VR. Turn headset access off when you're done. USB uses
+Google's [`adb`](https://developer.android.com/tools/adb), which ships with Debrief.
 
 ## Your data
 

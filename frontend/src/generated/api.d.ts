@@ -944,6 +944,91 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/headset/usb": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Usb Status */
+        get: operations["usb_status_api_v1_headset_usb_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/headset/usb/open": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Usb Open */
+        post: operations["usb_open_api_v1_headset_usb_open_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/headset/show": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Show */
+        post: operations["show_api_v1_headset_show_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/headset/shown": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Shown */
+        get: operations["shown_api_v1_headset_shown_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/headset/pair-usb": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Pair Usb */
+        post: operations["pair_usb_api_v1_headset_pair_usb_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/headset/me": {
         parameters: {
             query?: never;
@@ -1614,6 +1699,11 @@ export interface components {
             certificate_sha256?: string | null;
             /** Problem */
             problem?: string | null;
+            /**
+             * Usb
+             * @default false
+             */
+            usb: boolean;
         };
         /** HealthResponse */
         HealthResponse: {
@@ -1630,7 +1720,7 @@ export interface components {
             app: string;
             /**
              * Version
-             * @default 0.1.0-beta.2
+             * @default 0.1.0-beta.3
              */
             version: string;
             /**
@@ -2126,7 +2216,7 @@ export interface components {
             status: "ready" | "not_ready";
             /**
              * Version
-             * @default 0.1.0-beta.2
+             * @default 0.1.0-beta.3
              */
             version: string;
             /** Checks */
@@ -2336,6 +2426,26 @@ export interface components {
          * @enum {string}
          */
         Severity: "info" | "warning" | "critical";
+        /** ShowInput */
+        ShowInput: {
+            /**
+             * Report Id
+             * Format: uuid
+             */
+            report_id: string;
+        };
+        /** ShowResult */
+        ShowResult: {
+            /** Watching */
+            watching: boolean;
+        };
+        /** ShownReport */
+        ShownReport: {
+            /** Report Id */
+            report_id: string | null;
+            /** Sequence */
+            sequence: number;
+        };
         /** SignalPage */
         SignalPage: {
             /** Items */
@@ -2460,6 +2570,41 @@ export interface components {
              * @default 2
              */
             minimum_samples: number;
+        };
+        /** UsbHeadset */
+        UsbHeadset: {
+            /** Serial */
+            serial: string;
+            /** Name */
+            name: string;
+            /**
+             * State
+             * @enum {string}
+             */
+            state: "ready" | "unauthorized" | "offline" | "no_permission";
+        };
+        /** UsbOpenInput */
+        UsbOpenInput: {
+            /** Serial */
+            serial?: string | null;
+            /** Report Id */
+            report_id?: string | null;
+        };
+        /** UsbPairInput */
+        UsbPairInput: {
+            /** Ticket */
+            ticket: string;
+        };
+        /** UsbStatus */
+        UsbStatus: {
+            /** Available */
+            available: boolean;
+            /** Devices */
+            devices: components["schemas"]["UsbHeadset"][];
+            /** Connected */
+            connected: string | null;
+            /** Problem */
+            problem?: string | null;
         };
         /** ValidationError */
         ValidationError: {
@@ -4225,6 +4370,143 @@ export interface operations {
                 content: {
                     "application/json": components["schemas"]["QuestCheck"];
                 };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    usb_status_api_v1_headset_usb_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["UsbStatus"];
+                };
+            };
+        };
+    };
+    usb_open_api_v1_headset_usb_open_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["UsbOpenInput"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["UsbStatus"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    show_api_v1_headset_show_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ShowInput"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ShowResult"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    shown_api_v1_headset_shown_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ShownReport"];
+                };
+            };
+        };
+    };
+    pair_usb_api_v1_headset_pair_usb_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["UsbPairInput"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
             };
             /** @description Validation Error */
             422: {

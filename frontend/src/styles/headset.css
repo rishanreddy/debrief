@@ -7,6 +7,9 @@
 .vr-home-layout h2 svg { width: 20px; height: 20px; }
 .vr-home-connect { padding: 24px; border: 1px solid var(--border); border-radius: var(--radius-card); background: var(--card); }
 .headset-connection { display: grid; gap: 20px; }
+.headset-way { display: grid; gap: 14px; justify-items: start; }
+.headset-way > :is(ol, p) { justify-self: stretch; }
+.headset-cable { display: grid; gap: 10px; justify-items: start; }
 .headset-connection .settings-section { padding: 0; border: 0; }
 .headset-details summary { cursor: pointer; color: var(--muted-foreground); }
 .headset-details[open] summary { margin-bottom: 14px; }

@@ -50,6 +50,8 @@ DSLogs/
 !backend/tests/fixtures/**
 packaging/build/
 packaging/dist/
+# Google's adb, downloaded by packaging/platform_tools.py.
+packaging/platform-tools/
 desktop/dist/
 desktop/release/
 desktop/node_modules/

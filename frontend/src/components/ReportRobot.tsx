@@ -425,8 +425,8 @@ export function ReportRobot({
         </OptionSection>
         <OptionSection title="View in a headset">
           {assetId || identity.data?.kind === 'cad' ? <>
-            <HeadsetConnection />
-            <p>After pairing, choose <strong>{report.filename}</strong> from saved reports, then select Enter VR. Suggested locations still need checking on the physical robot.</p>
+            <HeadsetConnection active={(more ?? ownMore).open} reportId={report.id} />
+            <p>Over USB, this report opens directly. Over Wi-Fi, after pairing, choose <strong>{report.filename}</strong> from saved reports. Then select Enter VR. Suggested locations still need checking on the physical robot.</p>
             <Button variant="outline" asChild><Link to={`/headset?report=${encodeURIComponent(report.id)}`}>Preview on this computer</Link></Button>
           </> : <p>Add your robot model first. The headset shows each finding on your robot, so it needs the model.</p>}
         </OptionSection>

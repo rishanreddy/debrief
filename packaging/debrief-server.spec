@@ -25,6 +25,8 @@ datas = [
     *copy_metadata("genai_prices"),
     *copy_metadata("pydantic_ai_slim"),
     *copy_metadata("pydantic_graph"),
+    # `adb`, for a headset on a USB cable. packaging/platform_tools.py downloads it first.
+    ("platform-tools", "platform-tools"),
 ]
 
 analysis = Analysis(
