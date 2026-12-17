@@ -1,8 +1,9 @@
 name: Release the desktop app
 
 # Push a tag such as v1.0.0 (matching desktop/package.json) to build installers for macOS
-# (Apple Silicon and Intel), Windows, and Linux into a draft release. Builds are not signed,
-# like Matchbook: the first launch on a Mac needs Right-click > Open.
+# (Apple Silicon and Intel), Windows, and Linux into a draft release. A version with a
+# suffix, such as v1.0.0-beta.1, is marked Pre-release. There is no Apple Developer ID, so a Mac
+# needs the xattr command from the README on first launch.
 on:
   push:
     tags:
@@ -59,14 +60,21 @@ jobs:
     env:
       GH_TOKEN: ${{ github.token }}
     steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
       - name: Create the draft release, or reuse an unpublished one
         run: |
           if gh release view "$GITHUB_REF_NAME" --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1; then
             draft="$(gh release view "$GITHUB_REF_NAME" --repo "$GITHUB_REPOSITORY" --json isDraft --jq .isDraft)"
             [ "$draft" = "true" ] || { echo "Release $GITHUB_REF_NAME is already published." >&2; exit 1; }
           else
+            # The README's install steps lead the notes, above the list of changes.
+            awk '/^## /{keep = ($0 == "## Install")} keep' README.md > notes.md
+            flags=()
+            case "$GITHUB_REF_NAME" in *-*) flags+=(--prerelease) ;; esac
             gh release create "$GITHUB_REF_NAME" --repo "$GITHUB_REPOSITORY" --draft \
-              --title "Debrief $GITHUB_REF_NAME" --generate-notes
+              --title "Debrief $GITHUB_REF_NAME" --notes-file notes.md --generate-notes "${flags[@]}"
           fi
 
   build:

@@ -49,11 +49,54 @@ Debrief is in beta. Download the installer from the [releases page](https://gith
 | Windows | `Debrief-<version>-Setup.exe` |
 | Linux | `Debrief-<version>.AppImage` |
 
-The app is not code-signed, so you have to allow it once on first launch:
+The app is not code-signed, so your computer will warn you the first time.
 
-- **Mac:** drag Debrief to Applications, right-click it and choose **Open**. If macOS still
-  refuses, run `xattr -dr com.apple.quarantine "/Applications/Debrief.app"`.
-- **Windows:** if SmartScreen appears, choose **More info**, then **Run anyway**.
+### Mac
+
+macOS will refuse to open Debrief the first time, because it has no Apple Developer ID. It may
+say Apple could not verify it, or that it is damaged. It is not damaged.
+
+1. Open the `.dmg` and drag Debrief into Applications.
+2. Open Terminal (press Command and Space, type `Terminal`, press Return).
+3. Run this, then open Debrief normally:
+
+```bash
+xattr -dr com.apple.quarantine /Applications/Debrief.app
+```
+
+Run it again after installing each new version. It removes the "downloaded from the
+internet" mark, so only run it on a copy you got from this repository.
+
+To download the right `.dmg` for your Mac from Terminal instead:
+
+```bash
+tag=$(curl -fsSL 'https://api.github.com/repos/rishanreddy/debrief/releases?per_page=1' | grep -m1 '"tag_name"' | cut -d'"' -f4)
+arch=$([ "$(uname -m)" = arm64 ] && echo -arm64)
+file="Debrief-${tag#v}$arch.dmg"
+curl -fL -o "$file" "https://github.com/rishanreddy/debrief/releases/download/$tag/$file" && open "$file"
+```
+
+### Windows
+
+If SmartScreen says "Windows protected your PC", choose **More info**, then **Run anyway**.
+
+If your browser blocks the download, run these in PowerShell:
+
+```powershell
+$releases = Invoke-RestMethod 'https://api.github.com/repos/rishanreddy/debrief/releases?per_page=1'
+$release = @($releases)[0]
+$installer = $release.assets | Where-Object { $_.name -like 'Debrief-*-Setup.exe' } | Select-Object -First 1
+if (-not $installer) { throw 'The latest Debrief release has no Windows installer.' }
+curl.exe --fail --location --output $installer.name $installer.browser_download_url
+& ".\$($installer.name)"
+```
+
+### Linux
+
+```bash
+chmod +x Debrief-*.AppImage
+./Debrief-*.AppImage
+```
 
 Windows and Linux update themselves. On a Mac, Debrief tells you when a new version is out.
 
