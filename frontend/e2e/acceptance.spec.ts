@@ -12,7 +12,7 @@ test.beforeEach(async ({ request }) => {
   expect((await request.post('/api/demo/reset')).ok()).toBe(true);
 });
 
-test('a clean installation supports real selection, keyboard controls, inspection, and all demo faults', async ({ page, request }) => {
+test('a clean installation supports real selection, keyboard controls, inspection, and all demo faults', async ({ page }) => {
   await page.goto('/?view=logs');
   await ready(page, 'placeholder');
   await expect(page.getByRole('status').filter({ hasText: 'No CAD model found' })).toBeVisible();
@@ -20,8 +20,10 @@ test('a clean installation supports real selection, keyboard controls, inspectio
   const originals = await captureMaterials(page);
 
   for (const name of ['Motor disconnect', 'Drivetrain issue', 'Sensor failure']) {
+    // Read the report this click made; asking separately can overtake it on a slow machine.
+    const activated = page.waitForResponse(response => response.url().endsWith('/api/demo/scenario'));
     await page.getByRole('button', { name, exact: true }).click();
-    const body: unknown = await (await request.get('/api/diagnostics')).json();
+    const body: unknown = await (await activated).json();
     const report = reportSchema.parse(body);
     const finding = report.findings[0];
     if (!finding) throw new Error('A fault scenario returned no findings.');
