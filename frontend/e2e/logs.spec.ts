@@ -1,4 +1,4 @@
-import { workspaceAction } from './browser';
+import { workspaceAction, openAISettings } from './browser';
 import type { APIRequestContext } from '@playwright/test';
 import { importPageSchema, logImportSchema } from '../src/types/logs';
 import { analysisJobSchema } from '../src/types/analysis';
@@ -128,7 +128,6 @@ test('the log browser and source dialog fit a narrow screen', async ({ page }) =
   await dialog.getByText('Source reference', { exact: true }).click();
   expect(await dialog.evaluate(element => element.scrollWidth <= element.clientWidth)).toBe(true);
   await page.keyboard.press('Escape');
-  await workspaceAction(page, 'Robot inspection');
   await workspaceAction(page, 'Find it on the robot');
   await expect(page.getByRole('heading', { name: 'Sample robot log.wpilog' })).toBeVisible();
 });
@@ -198,14 +197,12 @@ test('a saved log finding can be assigned, located, reviewed, exported, and reop
 
 test('optional AI settings are keyboard accessible and never required to open a log', async ({ page }) => {
   await page.goto('/?view=logs');
-  await page.getByRole('button', { name: 'AI setup', exact: true }).click();
-  const dialog = page.getByRole('dialog', { name: 'Connect AI' });
-  await expect(dialog).toContainText('Debrief uses AI to explain what went wrong in your log and where to look on the robot.');
+  await openAISettings(page);
+  const dialog = page.getByRole('region', { name: 'AI review', exact: true });
+  await expect(dialog).toContainText('The AI that explains each problem in your logs and finds the part on your robot.');
   await method(dialog, 'OpenCode').click();
   await expect(dialog.getByRole('region', { name: 'Set up OpenCode', exact: true })).toContainText('Install OpenCode');
-  await page.keyboard.press('Escape');
-  await expect(dialog).not.toBeVisible();
-  await expect(page.getByRole('button', { name: 'AI setup', exact: true })).toBeFocused();
+  await workspaceAction(page, 'Check a log');
   await expect(page.getByRole('button', { name: 'Choose a log', exact: true })).toBeEnabled();
 });
 

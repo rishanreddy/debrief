@@ -7,7 +7,7 @@ import type { APIRequestContext } from '@playwright/test';
 import { z } from 'zod';
 import { aiDefaultSchema, analysisJobSchema, analysisReportSchema, connectionSchema } from '../src/types/analysis';
 import { importPageSchema, logImportSchema } from '../src/types/logs';
-import { CAD_LOAD, expect, method, openMoreAboutIssue, openMoreOptions, test, toRobot } from './browser';
+import { CAD_LOAD, expect, method, openMoreAboutIssue, openMoreOptions, test, toRobot, openAISettings, otherWays, workspaceAction } from './browser';
 import { installModel, resetModels } from './models';
 import { modelAssetSchema } from '../src/services/modelAssets';
 
@@ -111,30 +111,30 @@ test('connect AI once, drop a log with the robot CAD, and the review and part lo
 
     // Start with one upload action. Optional account setup is available without a checklist.
     await page.goto('/?view=logs');
-    const setup = page.locator('dl.setup-status');
-    await expect(setup).not.toBeVisible();
-    await page.getByRole('button', { name: 'AI setup', exact: true }).click();
-    const settings = page.getByRole('dialog', { name: 'Connect AI', exact: true });
+    const setup = page.locator('.intake-reassurance');
+    await expect(setup).toContainText('connect AI in Settings');
+    await openAISettings(page);
+    const settings = page.getByRole('region', { name: 'AI review', exact: true });
+    await otherWays(settings);
     await method(settings, 'API key').click();
     await expect(settings).toContainText('Your connected AI receives log readings');
-    await settings.getByRole('button', { name: 'Close', exact: true }).click();
+    await page.goto('/?view=logs');
     // The fake model listens on a port of its own. The screen only offers the usual address, so the connection is made directly.
     const connected = await request.post('/api/v1/ai/connect', { data: { name: 'Local Ollama', provider: 'ollama', endpoint: `http://127.0.0.1:${provider.port}`, allow_review: false } });
     expect(connected.ok()).toBe(true);
     await page.reload();
     // Debrief chose the chat model itself and never offers the embedding model as the default.
-    await expect(setup).toContainText('Local Ollama. Ready to review your logs.');
+    await expect(setup).toContainText('AI is ready.');
     expect(aiDefaultSchema.parse(await (await request.get('/api/v1/ai/default')).json())).toMatchObject({ state: 'ready', model_id: 'acceptance-model' });
 
     // Model choice remains available without asking every person to choose one.
-    await page.getByRole('button', { name: 'AI setup', exact: true }).click();
+    await openAISettings(page);
     await expect(settings.getByRole('region', { name: 'Connected AI', exact: true })).toContainText('Local Ollama');
     await expect(settings.getByRole('combobox', { name: 'Model', exact: true })).not.toBeVisible();
     await settings.getByText('Change model or account', { exact: true }).click();
     await expect(settings.getByRole('combobox', { name: 'Model', exact: true })).toHaveValue('acceptance-model');
     await settings.getByRole('combobox', { name: 'Model', exact: true }).selectOption('acceptance-model');
-    await settings.getByRole('button', { name: 'Done', exact: true }).click();
-    await expect(settings).not.toBeVisible();
+    await workspaceAction(page, 'Check a log');
     expect(state.calls).toBe(0);
 
     // One drop carries the log and the original CAD export folder. After this there are no more clicks.
@@ -300,21 +300,19 @@ test('the one missing step is shown where it is needed, and a single click compl
       : { state: 'needs_permission', connection: account, model_id: 'api-model', message: 'Allow Team API account to review your logs.' } });
   });
   await page.goto('/?view=logs');
-  await page.getByText('Robot model and AI settings', { exact: true }).click();
-  const setup = page.locator('dl.setup-status');
-  await expect(setup).toContainText('Team API account is connected. Allow it to review your logs?');
-  await expect(setup).toContainText('Your connected AI receives log readings, robot part names, and your robot description');
-  await page.getByRole('button', { name: 'AI setup', exact: true }).click();
-  const permission = page.getByRole('dialog', { name: 'Connect AI', exact: true });
+  // The home page says what is missing and where to fix it. Settings holds the one click that finishes it.
+  await expect(page.locator('.intake-reassurance')).toContainText('Allow Team API account to review your logs.');
+  await openAISettings(page);
+  const permission = page.getByRole('region', { name: 'AI review', exact: true });
+  await expect(permission).toContainText('Team API account is connected');
+  await expect(permission).toContainText('Your connected AI receives log readings, robot part names, and your robot description');
   await permission.getByRole('button', { name: 'Allow AI review', exact: true }).click();
-  await expect(permission).not.toBeVisible();
-  await expect(setup).toContainText('Team API account. Ready to review your logs.');
+  await expect(permission.getByRole('region', { name: 'Connected AI', exact: true })).toContainText('Team API account');
   expect(chosen).toEqual({ connection_id: account.id, allow_review: true });
   await page.unroute('**/api/v1/ai/default');
   allowed = false;
   await page.route('**/api/v1/ai/default', route => route.fulfill({ json: { state: 'unavailable', connection: account, model_id: null, message: 'This AI account reached its usage limit. Manage its usage or try later.' } }));
-  await page.reload();
-  await page.getByText('Robot model and AI settings', { exact: true }).click();
+  await page.goto('/?view=logs');
   await expect(page.getByRole('alert').filter({ hasText: 'usage limit' })).toBeVisible();
   await expect(page.getByRole('button', { name: 'Try again', exact: true })).toBeVisible();
   await page.getByRole('button', { name: 'Try a sample log', exact: true }).click();
@@ -348,9 +346,9 @@ test('a part confirmed once is already confirmed on the next log from the same r
     const connection = await request.post('/api/v1/ai/connections', { data: { name: 'Local Ollama', provider: 'ollama', endpoint: `http://127.0.0.1:${provider.port}`, allow_review: false } });
     expect(connection.status()).toBe(201);
     await page.goto('/?view=logs');
-    await expect(page.locator('dl.setup-status')).toContainText('Local Ollama. Ready to review your logs.');
+    await expect(page.locator('.intake-reassurance')).toContainText('AI is ready.');
     await page.getByLabel('Choose robot CAD export folder', { exact: true }).setInputFiles(join(fixture, 'Original robot'));
-    await expect(page.locator('dl.setup-status')).toContainText('Robot export.gltf');
+    await expect(page.locator('.log-welcome')).toContainText('Robot export.gltf');
 
     await page.getByLabel('Choose robot log or CAD files').setInputFiles({ name: 'Match A.wpilog', mimeType: 'application/octet-stream', buffer: recording('Recorded match A') });
     await toRobot(page);

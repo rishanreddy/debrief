@@ -30,7 +30,7 @@ export function DiagnosticPanel({ report, connection, selectedFaultId, onFault }
       </div>}
     </> : <div className="healthy-empty">
       <h3>{report ? 'Start with a robot log' : 'Connecting to Debrief'}</h3>
-      <p>{report ? 'Open a log on the Robot logs page to review potential problems. Demo problems let you practice here.'
+      <p>{report ? 'Check a log to review potential problems. Demo problems let you practice here.'
         : 'Keep Debrief open while you use it.'}</p>
     </div>}
   </aside>;

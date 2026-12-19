@@ -18,8 +18,7 @@ export { expect };
 
 export async function ready(page: Page, kind: 'cad' | 'placeholder'): Promise<void> {
   // Already open, a click would only wait on a page that is busy loading CAD.
-  const current = page.getByRole('button', { name: /^Robot inspection/ });
-  const open = await current.count() === 1 && await current.getAttribute('aria-current') === 'page';
+  const open = await page.getByRole('heading', { name: 'Practice mode', exact: true }).isVisible();
   if (!open) await workspaceAction(page, 'Robot inspection');
   for (const name of ['View options', 'Find a part', 'Demo problems']) {
     const button = page.getByRole('button', { name, exact: true });
@@ -111,6 +110,14 @@ export function method(scope: Page | Locator, title: string): Locator {
 }
 
 
+
+/** Only the suggested way to connect shows at first. The rest wait behind one quiet row. */
+export async function otherWays(scope: Page | Locator): Promise<void> {
+  const row = scope.getByText('Other ways to connect', { exact: true });
+  if (!(await row.isVisible())) return;
+  if (!(await row.evaluate(element => (element.closest('details') as HTMLDetailsElement).open))) await row.click();
+}
+
 /** The camera's position once any glide has finished: two reads a moment apart agree. */
 export async function settledCamera(page: Page): Promise<number[]> {
   // A slow software renderer can skip a frame or two mid-glide, so stillness must last a while.
@@ -142,8 +149,25 @@ export async function cameraArrivesAt(page: Page, target: number[], message: str
 
 /** Sidebar actions collapse into an accessible dialog on narrow windows. */
 export async function workspaceAction(page: Page, name: string) {
+  // The practice robot is reached from Settings, under Robot.
+  if (name === 'Robot inspection') {
+    await openSettings(page, 'Robot');
+    await page.getByRole('button', { name: 'Open practice mode', exact: true }).click();
+    return;
+  }
   const menu = page.getByRole('button', { name: 'Menu', exact: true });
   if (await menu.isVisible()) await menu.click();
   const label = name === 'VR workspace' || name === 'Use a headset' ? 'Review in VR' : name === 'Robot logs' ? 'Check a log' : name;
-  await page.getByRole('button', { name: new RegExp(`^${label}`) }).click();
+  await page.getByRole('button', { name: label === 'Settings' || label === 'Help' ? new RegExp(`^${label}$`) : new RegExp(`^${label}`) }).click();
 }
+
+/** Settings is one page. Each part of it is a section in a short list beside the panel. */
+export async function openSettings(page: Page, section: 'Appearance' | 'AI' | 'Robot' | 'Help' = 'Appearance') {
+  const sections = page.getByRole('navigation', { name: 'Settings sections', exact: true });
+  if (!(await sections.isVisible())) await workspaceAction(page, 'Settings');
+  await sections.getByRole('button', { name: new RegExp(`^${section}\\b`) }).click();
+  await expect(sections.getByRole('button', { name: new RegExp(`^${section}\\b`) })).toHaveAttribute('aria-current', 'page');
+}
+
+/** Connecting or changing AI happens under Settings, AI. */
+export const openAISettings = (page: Page) => openSettings(page, 'AI');
