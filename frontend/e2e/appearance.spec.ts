@@ -1,8 +1,6 @@
-import { workspaceAction } from "./browser";
-
 import AxeBuilder from '@axe-core/playwright';
 import type { Page } from '@playwright/test';
-import { expect, openMoreAboutIssue, openMoreOptions, test, toRobot, method } from './browser';
+import { expect, openAISettings, openMoreAboutIssue, openMoreOptions, openSettings, otherWays, settled, test, toRobot, method, workspaceAction } from './browser';
 
 const WCAG = ['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'wcag22aa'];
 // The page ground in each theme. A change here is a deliberate change to the design tokens.
@@ -11,10 +9,11 @@ const DARK = 'rgb(11, 11, 12)';
 
 const ground = (page: Page) => page.evaluate(() => getComputedStyle(document.body).backgroundColor);
 
-async function chooseAppearance(page: Page, name: 'Match this computer' | 'Light' | 'Dark') {
-  await workspaceAction(page, 'Settings');
-  await page.getByRole('radio', { name, exact: true }).check();
-  await page.keyboard.press('Escape');
+async function setDarkMode(page: Page, on: boolean) {
+  await openSettings(page, 'Appearance');
+  const dark = page.getByRole('switch', { name: 'Dark mode', exact: true });
+  if ((await dark.isChecked()) !== on) await dark.click();
+  await expect(dark).toBeChecked({ checked: on });
 }
 
 test('appearance follows the computer, can be chosen, and a chosen theme survives a reload', async ({ page }) => {
@@ -25,36 +24,35 @@ test('appearance follows the computer, can be chosen, and a chosen theme survive
   await expect.poll(() => ground(page)).toBe(DARK);
 
   await page.emulateMedia({ colorScheme: 'light' });
-  await chooseAppearance(page, 'Dark');
+  await setDarkMode(page, true);
   await expect.poll(() => ground(page)).toBe(DARK);
   // The choice is applied before the page paints, so a reload never shows the other theme first.
   await page.reload();
   expect(await ground(page)).toBe(DARK);
-  await workspaceAction(page, 'Settings');
-  await expect(page.getByRole('radio', { name: 'Dark', exact: true })).toBeChecked();
-  await page.keyboard.press('Escape');
+  await openSettings(page, 'Appearance');
+  await expect(page.getByRole('switch', { name: 'Dark mode', exact: true })).toBeChecked();
 
-  await chooseAppearance(page, 'Light');
+  await setDarkMode(page, false);
   await page.emulateMedia({ colorScheme: 'dark' });
   expect(await ground(page)).toBe(LIGHT);
 
-  await chooseAppearance(page, 'Match this computer');
+  // Matching the computer again lets the computer decide, and nothing is saved.
+  await page.getByRole('button', { name: 'Match my computer instead', exact: true }).click();
   await expect.poll(() => ground(page)).toBe(DARK);
+  await expect(page.getByRole('switch', { name: 'Dark mode', exact: true })).toBeChecked();
   expect(await page.evaluate(() => localStorage.getItem('robodiag.theme'))).toBeNull();
-  // The brand must fit beside the 44px controls, including a reserved page scrollbar.
+  // The brand must fit beside the 44px menu button, including a reserved page scrollbar.
   for (const width of [320, 375, 390, 420]) {
     await page.setViewportSize({ width, height: 844 });
     await page.evaluate(() => document.fonts.ready);
-    await expect(page.getByRole('button', { name: 'Tour', exact: true })).toBeHidden();
     const header = await page.getByRole('banner').evaluate(element => {
       const brand = element.querySelector('.brand span');
-      const ai = element.querySelector('.header-ai');
       const tools = element.querySelector('.mobile-menu');
-      if (!brand || !ai || !tools) throw new Error('Header controls are missing.');
-      const label = brand.getBoundingClientRect(), connection = ai.getBoundingClientRect(), menu = tools.getBoundingClientRect();
+      if (!brand || !tools) throw new Error('Header controls are missing.');
+      const label = brand.getBoundingClientRect(), menu = tools.getBoundingClientRect();
       return { labelHeight: label.height, fontSize: parseFloat(getComputedStyle(brand).fontSize),
-        separate: label.right <= connection.left && connection.right <= menu.left,
-        touchSize: Math.min(connection.height, menu.height, menu.width),
+        separate: label.right <= menu.left,
+        touchSize: Math.min(menu.height, menu.width),
         fits: document.documentElement.scrollWidth <= innerWidth };
     });
     expect(header.labelHeight).toBeLessThan(header.fontSize * 1.6);
@@ -70,16 +68,20 @@ test('the dark theme passes the same accessibility scans as the light one', asyn
   expect(await ground(page)).toBe(DARK);
   expect((await new AxeBuilder({ page }).withTags(WCAG).analyze()).violations).toEqual([]);
 
-  await page.getByRole('banner').getByRole('button', { name: 'AI setup', exact: true }).click();
-  const connect = page.getByRole('dialog', { name: 'Connect AI', exact: true });
+  await openSettings(page, 'Appearance');
+  await settled(page);
+  expect((await new AxeBuilder({ page }).withTags(WCAG).analyze()).violations).toEqual([]);
+  await openAISettings(page);
+  const connect = page.getByRole('region', { name: 'AI review', exact: true });
   await expect(connect).toBeVisible();
   expect((await new AxeBuilder({ page }).withTags(WCAG).analyze()).violations).toEqual([]);
   for (const title of ['OpenCode', 'ChatGPT', 'OpenRouter', 'API key', 'This computer']) {
+    await otherWays(connect);
     await method(connect, title).click();
     expect((await new AxeBuilder({ page }).withTags(WCAG).analyze()).violations).toEqual([]);
     await connect.getByRole('button', { name: 'All options', exact: true }).click();
   }
-  await page.keyboard.press('Escape');
+  await workspaceAction(page, 'Check a log');
 
   await page.getByRole('button', { name: 'Try a sample log', exact: true }).click();
   await toRobot(page);

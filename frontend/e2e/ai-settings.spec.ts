@@ -2,7 +2,7 @@ import { createServer } from 'node:http';
 import AxeBuilder from '@axe-core/playwright';
 import { z } from 'zod';
 import { aiDefaultSchema, connectionSchema } from '../src/types/analysis';
-import { expect, test, method } from './browser';
+import { expect, test, method, openAISettings, openSettings, otherWays } from './browser';
 import { installOpenCode, removeOpenCode } from './opencode';
 
 test.beforeEach(async ({ request }) => {
@@ -13,10 +13,12 @@ test.beforeEach(async ({ request }) => {
 test('provider guidance, key visibility, and sign-in recovery are clear on a phone', async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 720 });
   await page.goto('/?view=logs');
-  await page.getByRole('button', { name: 'AI setup', exact: true }).click();
-  const dialog = page.getByRole('dialog', { name: 'Connect AI', exact: true });
+  await openAISettings(page);
+  const dialog = page.getByRole('region', { name: 'AI review', exact: true });
   // Every way to connect is one short row, with nothing else to read first.
+  await otherWays(dialog);
   for (const title of ['OpenCode', 'ChatGPT', 'OpenRouter', 'API key', 'This computer']) await expect(method(dialog, title)).toBeVisible();
+  await otherWays(dialog);
   await method(dialog, 'API key').click();
   await dialog.getByRole('radio', { name: 'Claude', exact: true }).click();
   await expect(dialog).toContainText('A Claude Pro or Max subscription does not include API use.');
@@ -30,8 +32,10 @@ test('provider guidance, key visibility, and sign-in recovery are clear on a pho
   await expect(key).toHaveValue('');
   await key.fill('local-ui-test-only');
   expect((await new AxeBuilder({ page }).withTags(['wcag2a', 'wcag2aa', 'wcag21aa', 'wcag22aa']).analyze()).violations).toEqual([]);
-  await dialog.getByRole('button', { name: 'Close', exact: true }).click();
-  await page.getByRole('button', { name: 'AI setup', exact: true }).click();
+  // Leaving the section and coming back starts it fresh.
+  await openSettings(page, 'Appearance');
+  await openAISettings(page);
+  await otherWays(dialog);
   await method(dialog, 'API key').click();
   await expect(key).toHaveValue('');
   await expect(key).toHaveAttribute('type', 'password');
@@ -41,10 +45,10 @@ test('provider guidance, key visibility, and sign-in recovery are clear on a pho
   await expect(dialog.getByRole('alert')).toContainText('Sign-in could not finish');
   await page.goto('/?ai=settings&ai_status=cancelled');
   await expect(dialog.getByRole('alert')).toContainText('Sign-in was cancelled');
+  await otherWays(dialog);
   await expect(method(dialog, 'ChatGPT')).toBeVisible();
-  await dialog.getByRole('button', { name: 'Close', exact: true }).click();
+  await openSettings(page, 'Appearance');
   await expect(page).not.toHaveURL(/ai_status/);
-  await expect(page.getByRole('button', { name: 'AI setup', exact: true })).toBeFocused();
 });
 
 test('a failed custom connection stays open, can be retried without a key, and offers fresh model choices', async ({ page, request }) => {
@@ -64,8 +68,9 @@ test('a failed custom connection stays open, can be retried without a key, and o
   const before = z.array(connectionSchema).parse(await (await request.get('/api/v1/ai/connections')).json());
   try {
     await page.goto('/?view=logs');
-    await page.getByRole('button', { name: 'AI setup', exact: true }).click();
-    const dialog = page.getByRole('dialog', { name: 'Connect AI', exact: true });
+    await openAISettings(page);
+    const dialog = page.getByRole('region', { name: 'AI review', exact: true });
+    await otherWays(dialog);
     await method(dialog, 'API key').click();
     await dialog.getByRole('radio', { name: 'Other server', exact: true }).click();
     await dialog.getByLabel('Server address', { exact: true }).fill(`http://127.0.0.1:${address.port}/v1`);
@@ -75,10 +80,10 @@ test('a failed custom connection stays open, can be retried without a key, and o
     expect(z.array(connectionSchema).parse(await (await request.get('/api/v1/ai/connections')).json())).toHaveLength(before.length);
     reject = false;
     await dialog.getByRole('button', { name: 'Connect', exact: true }).click();
-    await expect(dialog).not.toBeVisible();
+    await expect(dialog.getByRole('region', { name: 'Connected AI', exact: true })).toBeVisible();
     const connected = aiDefaultSchema.parse(await (await request.get('/api/v1/ai/default')).json());
     expect(connected).toMatchObject({ state: 'ready', model_id: 'workbench-model' });
-    await page.getByRole('button', { name: 'AI setup', exact: true }).click();
+    await openAISettings(page);
     await expect(dialog.getByLabel('Connected AI', { exact: true })).toContainText('workbench-model');
     await dialog.getByText('Change model or account', { exact: true }).click();
     available = ['workbench-model-v2', 'workbench-model'];
@@ -110,15 +115,17 @@ test('renewing a ChatGPT connection reuses its registration and adding another a
     await route.fulfill({ status: 400, json: { detail: 'Sign-in request captured by the local test.' } });
   });
   await page.goto('/?view=logs');
-  await page.getByRole('button', { name: 'AI setup', exact: true }).click();
-  const dialog = page.getByRole('dialog', { name: 'Connect AI', exact: true });
+  await openAISettings(page);
+  const dialog = page.getByRole('region', { name: 'AI review', exact: true });
+  await otherWays(dialog);
   await method(dialog, 'ChatGPT').click();
   await dialog.getByRole('button', { name: 'Continue with ChatGPT', exact: true }).click();
   await expect.poll(() => attempts).toEqual([id]);
   current = aiDefaultSchema.parse({ ...current, state: 'ready', model_id: 'available-test-model', connection: { ...current.connection, state: 'connected' } });
   await page.reload();
-  await page.getByRole('button', { name: 'AI setup', exact: true }).click();
+  await openAISettings(page);
   await dialog.getByRole('button', { name: 'Connect another AI', exact: true }).click();
+  await otherWays(dialog);
   await method(dialog, 'ChatGPT').click();
   await dialog.getByRole('button', { name: 'Continue with ChatGPT', exact: true }).click();
   await expect.poll(() => attempts).toEqual([id, null]);
@@ -128,8 +135,8 @@ test('AI setup guides installing OpenCode, signing in, and choosing a model that
   await removeOpenCode();
   try {
     await page.goto('/?view=logs');
-    await page.getByRole('button', { name: 'AI setup', exact: true }).click();
-    const dialog = page.getByRole('dialog', { name: 'Connect AI', exact: true });
+    await openAISettings(page);
+    const dialog = page.getByRole('region', { name: 'AI review', exact: true });
     await method(dialog, 'OpenCode').click();
     const guide = dialog.getByRole('region', { name: 'Set up OpenCode', exact: true });
     const steps = guide.getByRole('listitem');
@@ -153,10 +160,10 @@ test('AI setup guides installing OpenCode, signing in, and choosing a model that
     expect((await new AxeBuilder({ page }).withTags(['wcag2a', 'wcag2aa', 'wcag21aa', 'wcag22aa']).analyze()).violations).toEqual([]);
     await model.selectOption('acme/small');
     await guide.getByRole('button', { name: 'Test and use this model', exact: true }).click();
-    await expect(dialog).not.toBeVisible();
+    await expect(dialog.getByRole('region', { name: 'Connected AI', exact: true })).toBeVisible();
     const chosen = aiDefaultSchema.parse(await (await request.get('/api/v1/ai/default')).json());
     expect(chosen).toMatchObject({ state: 'ready', model_id: 'acme/small', connection: { provider: 'opencode', review_allowed: true } });
-    await page.getByRole('button', { name: 'AI setup', exact: true }).click();
+    await openAISettings(page);
     await expect(dialog.getByRole('region', { name: 'Connected AI', exact: true })).toContainText('acme/small');
     await expect(dialog.getByRole('region', { name: 'Connected AI', exact: true })).toContainText('The account you signed in to inside OpenCode');
   } finally {
@@ -179,8 +186,9 @@ test('OpenRouter signs in on its own site, or takes a key someone already has', 
   const visited: string[] = [];
   await page.route('https://openrouter.ai/**', async route => { visited.push(route.request().url()); await route.fulfill({ contentType: 'text/html', body: '<title>OpenRouter</title><h1>OpenRouter sign-in</h1>' }); });
   await page.goto('/?view=logs');
-  await page.getByRole('button', { name: 'AI setup', exact: true }).click();
-  const dialog = page.getByRole('dialog', { name: 'Connect AI', exact: true });
+  await openAISettings(page);
+  const dialog = page.getByRole('region', { name: 'AI review', exact: true });
+  await otherWays(dialog);
   await method(dialog, 'OpenRouter').click();
   await expect(dialog.getByRole('heading', { name: 'Connect with OpenRouter' })).toBeFocused();
   await expect(dialog).toContainText('No key to copy.');
@@ -203,12 +211,13 @@ test('OpenRouter signs in on its own site, or takes a key someone already has', 
   expect(sent).toEqual([]);
   await dialog.getByRole('textbox', { name: 'API key', exact: true }).fill('sk-or-local-ui-test');
   await dialog.getByRole('button', { name: 'Connect', exact: true }).click();
-  await expect(dialog).not.toBeVisible();
+  await expect(dialog.getByRole('region', { name: 'Connected AI', exact: true })).toBeVisible();
   expect(sent).toEqual([{ name: 'OpenRouter', provider: 'openrouter', api_key: 'sk-or-local-ui-test', endpoint: null, allow_review: true }]);
 
   // The sign-in route asks the app for the address, records the permission shown beside the button, then leaves.
-  await page.getByRole('button', { name: 'AI setup', exact: true }).click();
+  await openAISettings(page);
   await dialog.getByRole('button', { name: 'Connect another AI', exact: true }).click();
+  await otherWays(dialog);
   await method(dialog, 'OpenRouter').click();
   await dialog.getByRole('button', { name: 'Continue with OpenRouter', exact: true }).click();
   await expect(page.getByRole('heading', { name: 'OpenRouter sign-in' })).toBeVisible();
@@ -221,8 +230,8 @@ test('OpenCode 2 with accounts that cannot answer says why for each, and offers 
   await installOpenCode({ FAKE_OPENCODE_API: 'v2', FAKE_OPENCODE_OUTCOMES: JSON.stringify({ acme: 'limit', local: 'ok', opencode: 'auth' }) });
   try {
     await page.goto('/?view=logs');
-    await page.getByRole('button', { name: 'AI setup', exact: true }).click();
-    const dialog = page.getByRole('dialog', { name: 'Connect AI', exact: true });
+    await openAISettings(page);
+    const dialog = page.getByRole('region', { name: 'AI review', exact: true });
     await method(dialog, 'OpenCode').click();
     const guide = dialog.getByRole('region', { name: 'Set up OpenCode', exact: true });
     // The newer OpenCode lists its models just as the older one did.
@@ -245,7 +254,7 @@ test('OpenCode 2 with accounts that cannot answer says why for each, and offers 
     expect(await dialog.evaluate(element => element.scrollWidth <= element.clientWidth)).toBe(true);
     expect((await new AxeBuilder({ page }).withTags(['wcag2a', 'wcag2aa', 'wcag21aa', 'wcag22aa']).analyze()).violations).toEqual([]);
     await accounts.getByRole('button', { name: 'Use Local · Tiny', exact: true }).click();
-    await expect(dialog).not.toBeVisible();
+    await expect(dialog.getByRole('region', { name: 'Connected AI', exact: true })).toBeVisible();
     expect(aiDefaultSchema.parse(await (await request.get('/api/v1/ai/default')).json())).toMatchObject({ state: 'ready', model_id: 'local/tiny', connection: { provider: 'opencode' } });
   } finally {
     const accounts = z.array(connectionSchema).parse(await (await request.get('/api/v1/ai/connections')).json());

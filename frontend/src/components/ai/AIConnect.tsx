@@ -21,10 +21,12 @@ const METHODS: { id: Method; title: string; text: string; icon: LucideIcon; badg
 ];
 const TITLES: Record<Method, string> = { opencode: 'Connect with OpenCode', chatgpt: 'Connect with ChatGPT', openrouter: 'Connect with OpenRouter', key: 'Connect with an API key', local: 'Use AI on this computer' };
 
-function Choice({ method, onChoose }: { method: (typeof METHODS)[number]; onChoose: () => void }) {
+function Choice({ method, onChoose, featured = false }: { method: (typeof METHODS)[number]; onChoose: () => void; featured?: boolean }) {
   const Icon = method.icon;
   return <li><button type="button" data-method={method.id} onClick={onChoose}
-    className="group flex w-full min-w-0 items-center gap-3 rounded-md px-2 py-3 text-left outline-none transition-colors duration-150 hover:bg-muted focus-visible:ring-[3px] focus-visible:ring-ring/30">
+    className={`group flex w-full min-w-0 items-center gap-3 text-left outline-none transition-colors duration-150 focus-visible:ring-[3px] focus-visible:ring-ring/30 ${featured
+      ? 'rounded-xl border border-primary/40 bg-primary-soft px-4 py-4 hover:border-primary'
+      : 'rounded-md px-2 py-3 hover:bg-muted'}`}>
     <Icon aria-hidden="true" className="size-5 flex-none self-start mt-0.5 text-muted-foreground" />
     <span className="flex min-w-0 flex-1 flex-col gap-0.5">
       <span className="flex items-baseline gap-2 font-semibold text-foreground">{method.title}{method.badge && <span className="text-sm font-normal text-muted-foreground">{method.badge}</span>}</span>
@@ -61,16 +63,23 @@ export function AIConnect({ onConnected, renew = null, intro = true, className }
   const [method, setMethod] = useState<Method | null>(null);
   const [keyProvider, setKeyProvider] = useState<KeyProvider>('openai');
   const returned = useRef<Method | null>(null);
+  // One way is suggested. The others wait behind a single quiet row, so the first screen is one decision.
+  const [others, setOthers] = useState(false);
   const done = () => onConnected?.();
-  function back() { actions.signIn.reset(); actions.openRouter.reset(); actions.local.reset(); returned.current = method; setMethod(null); }
+  function back() { actions.signIn.reset(); actions.openRouter.reset(); actions.local.reset(); returned.current = method; if (method && method !== 'opencode') setOthers(true); setMethod(null); }
   // Going back lands on the choice that was open, so a keyboard user does not start over.
   useEffect(() => {
     if (method === null && returned.current) { document.querySelector<HTMLElement>(`[data-method="${returned.current}"]`)?.focus(); returned.current = null; }
   }, [method]);
   if (!method) {
-    return <section aria-label="Choose how to connect" className={`flex min-w-0 flex-col gap-3 ${className ?? ''}`}>
+    const [first, ...rest] = METHODS;
+    return <section aria-label="Choose how to connect" className={`flex min-w-0 flex-col gap-4 ${className ?? ''}`}>
       {intro && <p className="text-[0.9375rem] text-muted-foreground">Pick whichever you already have. You can change it later.</p>}
-      <ul className="flex flex-col divide-y divide-border border-y border-border">{METHODS.map(item => <Choice key={item.id} method={item} onChoose={() => setMethod(item.id)} />)}</ul>
+      <ul>{first && <Choice method={first} featured onChoose={() => setMethod(first.id)} />}</ul>
+      <details className="group/others" open={others} onToggle={event => setOthers(event.currentTarget.open)}>
+        <summary className="cursor-pointer rounded-md py-2 text-sm font-medium text-muted-foreground hover:text-foreground">Other ways to connect</summary>
+        <ul className="mt-2 flex flex-col divide-y divide-border border-y border-border">{rest.map(item => <Choice key={item.id} method={item} onChoose={() => setMethod(item.id)} />)}</ul>
+      </details>
     </section>;
   }
   return <div className={className}>

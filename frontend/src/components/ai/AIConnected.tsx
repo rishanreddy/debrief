@@ -65,7 +65,7 @@ export function SavedConnections({ accounts }: { accounts: AIConnection[] }) {
 }
 
 /** The calm view when AI already works: what is in use, and quiet ways to change it. */
-export function AIConnected({ ai, accounts, onDone, onAddAnother }: { ai: AIDefault; accounts: AIConnection[] | undefined; onDone: () => void; onAddAnother: () => void }) {
+export function AIConnected({ ai, accounts, onDone, onAddAnother }: { ai: AIDefault; accounts: AIConnection[] | undefined; onDone?: () => void; onAddAnother: () => void }) {
   const connection = ai.connection;
   if (!connection) return null;
   return <section aria-label="Connected AI" className="flex flex-col gap-4">
@@ -76,7 +76,7 @@ export function AIConnected({ ai, accounts, onDone, onAddAnother }: { ai: AIDefa
     <dl className="connection-summary"><div><dt>Model</dt><dd>{ai.model_id}</dd></div><div><dt>Usage</dt><dd>{USAGE[connection.usage_source] ?? USAGE[connection.provider] ?? 'Your provider’s API billing'}</dd></div></dl>
     <p className="text-sm text-muted-foreground">{connection.usage_source === 'local' ? 'Nothing is sent to an outside provider.' : SHARING}</p>
     {connection.usage_source === 'chatgpt_plan' && <a className="inline-flex w-fit items-center gap-1 text-sm underline" href="https://chatgpt.com/settings/usage" target="_blank" rel="noreferrer">Manage ChatGPT usage<ExternalLink aria-hidden="true" className="size-3.5" /></a>}
-    <div className="flex flex-wrap gap-2"><Button onClick={onDone}>Done</Button><Button variant="outline" onClick={onAddAnother}>Connect another AI</Button></div>
+    <div className="flex flex-wrap gap-2">{onDone && <Button onClick={onDone}>Done</Button>}<Button variant="outline" onClick={onAddAnother}>Connect another AI</Button></div>
     {accounts && <details className="ai-model-settings"><summary>Change model or account</summary><ReviewChoice ai={ai} accounts={accounts} /></details>}
     {accounts && <SavedConnections accounts={accounts} />}
   </section>;

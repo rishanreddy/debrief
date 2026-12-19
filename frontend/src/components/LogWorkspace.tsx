@@ -14,8 +14,6 @@ import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '.
 import { LogAnalysis } from './LogAnalysis';
 import { OptionSection } from './MoreOptions';
 import { Intake } from './Intake';
-import { FirstRunSetup } from './FirstRunSetup';
-import { setupApi } from '../services/setup';
 import { ErrorNotice } from './ErrorNotice';
 import { SignalTrend } from './SignalTrend';
 import { clearReportDrafts } from '../hooks/useReportDrafts';
@@ -24,7 +22,7 @@ import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, 
 import { useFileDrop } from '../hooks/useFileDrop';
 import { useIntake, type IntakeControls } from '../hooks/useIntake';
 import { useAIDefault } from '../hooks/useAI';
-import { fromList, CAD_ACCEPT, INTAKE_ACCEPT } from '../lib/intake';
+import { fromList, INTAKE_ACCEPT } from '../lib/intake';
 
 export { ErrorNotice };
 
@@ -198,13 +196,7 @@ function SavedLogRow({ source, onOpen }: { source: LogImport; onOpen: () => void
 }
 
 export function LogWorkspace() {
-  const setup = useQuery({ queryKey: ['first-run-setup'], queryFn: ({ signal }) => setupApi.status(signal) });
   const [parameters, setParameters] = useSearchParams();
-  const showSetup = parameters.get('setup') === '1' || setup.data?.state === 'setup';
-  function finishSetup() {
-    setParameters(previous => { const next = new URLSearchParams(previous); next.delete('setup'); return next; }, { replace: true });
-    document.getElementById('main-content')?.focus({ preventScroll: true });
-  }
   const parsedId = z.uuid().safeParse(parameters.get('log'));
   const selectedId = parsedId.success ? parsedId.data : null;
   const recent = useInfiniteQuery({ queryKey: ['saved-logs'], initialPageParam: 0,
@@ -226,24 +218,21 @@ export function LogWorkspace() {
   const ai = useAIDefault();
   const connection = ai.data?.state === 'ready' ? ai.data.connection : null;
   // The whole page accepts a drop, so a log or CAD can be added from any screen.
-  const settingUp = showSetup && !selectedId;
-  const accept = settingUp ? intake.acceptCAD : intake.accept;
-  const drop = useFileDrop({ disabled: intake.busy, onDrop: settingUp ? intake.dropCAD : intake.drop });
+  const accept = intake.accept;
+  const drop = useFileDrop({ disabled: intake.busy, onDrop: intake.drop });
   const history = recent.data?.pages.flatMap(page => page.items) ?? [];
   return <main id="main-content" tabIndex={-1} className="workspace logs-workspace" data-home={!selectedId} data-dragging={drop.dragging} {...drop.handlers}>
     <div className="workspace-heading" hidden={Boolean(selectedId && selected.data)}>
       {selectedId ? selected.data ? null : <Button variant="ghost" className="log-back" onClick={() => choose(null)}><ArrowLeft data-icon="inline-start" />All saved logs</Button> : (
         <div className="flex flex-col gap-4 w-full">
-          {!showSetup && !setup.isPending && (
-            <div className="workspace-title">
-              <h1>Check your robot</h1>
-              <p>Find possible problems and see which parts to check.</p>
-            </div>
-          )}
+          <div className="workspace-title">
+            <h1>Check your robot</h1>
+            <p>Find possible problems and see which parts to check.</p>
+          </div>
         </div>
       )}
     </div>
-    <input ref={intake.files} className="sr-only" tabIndex={-1} type="file" multiple accept={settingUp ? CAD_ACCEPT : INTAKE_ACCEPT} aria-label="Choose robot log or CAD files"
+    <input ref={intake.files} className="sr-only" tabIndex={-1} type="file" multiple accept={INTAKE_ACCEPT} aria-label="Choose robot log or CAD files"
       onChange={event => { accept(fromList(event.target.files ?? [])); event.target.value = ''; }} />
     <input ref={intake.folder} className="sr-only" tabIndex={-1} type="file" multiple {...{ webkitdirectory: '', directory: '' }} aria-label="Choose robot CAD export folder"
       onChange={event => { accept(fromList(event.target.files ?? [])); event.target.value = ''; }} />
@@ -258,12 +247,9 @@ export function LogWorkspace() {
       {selected.isPending && <p role="status">Opening the saved log...</p>}
       {selected.data && <SavedLog key={selected.data.id} source={selected.data} intake={intake} onRemoved={() => choose(null)} onBack={() => choose(null)} />}
     </> : <>
-      {setup.isPending ? <p role="status">Opening Debrief...</p>
-        : setup.error ? <ErrorNotice error={setup.error} title="Setup could not be loaded" onRetry={() => { void setup.refetch(); }} />
-        : showSetup && setup.data ? <FirstRunSetup state={setup.data} intake={intake} onDone={finishSetup} />
-        : <Intake intake={intake} dragging={drop.dragging} />}
-      {!showSetup && recent.isPending && <p className="log-hint" role="status">Looking for saved logs...</p>}
-      {!showSetup && history.length > 0 && <section className="log-history" aria-labelledby="saved-logs-title">
+      <Intake intake={intake} dragging={drop.dragging} />
+      {recent.isPending && <p className="log-hint" role="status">Looking for saved logs...</p>}
+      {history.length > 0 && <section className="log-history" aria-labelledby="saved-logs-title">
         <h2 id="saved-logs-title"><History aria-hidden="true" />Saved logs</h2>
         <ul>{history.map(source => <SavedLogRow key={source.id} source={source} onOpen={() => choose(source.id)} />)}</ul>
         {recent.hasNextPage && <Button variant="outline" disabled={recent.isFetchingNextPage} onClick={() => { void recent.fetchNextPage(); }}>More saved logs</Button>}

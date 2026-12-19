@@ -19,5 +19,5 @@ export function useWorkflow() {
   const latest = reports.data?.[0] ?? null;
   const hasModel = robot.data?.kind === 'cad' || Boolean(reports.data?.some(report => report.model_asset_id));
   const vrNeeds = !latest ? 'Check a log first' : !hasModel ? 'Add your robot model first' : null;
-  return { latest, vrNeeds, pending: reports.isPending || robot.isPending };
+  return { latest, vrNeeds, hasModel, pending: reports.isPending || robot.isPending };
 }

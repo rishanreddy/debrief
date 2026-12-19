@@ -1,4 +1,4 @@
-import { CAD_LOAD, workspaceAction } from './browser';
+import { CAD_LOAD, openSettings, otherWays } from './browser';
 import { chatCompletion } from './modelServer';
 import { createServer } from 'node:http';
 import { resolve } from 'node:path';
@@ -51,10 +51,13 @@ test('first launch guides AI and original CAD setup, resumes after reload, and s
     await page.goto('/?view=logs');
     await expect(page.getByRole('heading', { name: 'Set up Debrief', exact: true })).toBeVisible();
     await expect(page.getByRole('button', { name: 'Continue to robot', exact: true })).toHaveCount(0);
-    // First launch leads with one short list of ways to connect, under one progress indicator.
+    // First launch shows one screen with no menu around it, and leads with the one suggested way to connect.
+    await expect(page.getByRole('navigation', { name: 'Workspace', exact: true })).toHaveCount(0);
+    await expect(page.getByRole('navigation', { name: 'Setup progress', exact: true })).toBeVisible();
     const choices = page.getByRole('region', { name: 'Choose how to connect', exact: true });
+    await expect(choices.getByRole('button')).toHaveCount(1);
+    await otherWays(choices);
     await expect(choices.getByRole('button')).toHaveCount(5);
-    await expect(page.getByRole('navigation', { name: 'Steps', exact: true })).toHaveCount(0);
     await method(choices, 'OpenCode').click();
     // Nothing is installed on this computer yet.
     await expect(page.getByRole('region', { name: 'Set up OpenCode', exact: true })).toContainText('Install OpenCode');
@@ -112,8 +115,9 @@ test('first launch guides AI and original CAD setup, resumes after reload, and s
     expect(calls.reviews).toBeGreaterThan(0); expect(calls.errors).toEqual([]);
     const before = calls.reviews; await page.reload();
     await expect(page.locator('.selection-chip')).toContainText('Power distribution hub', CAD_LOAD); expect(calls.reviews).toBe(before);
-    await workspaceAction(page, 'Robot setup');
-    await expect(page.getByRole('heading', { name: 'Set up Debrief', exact: true })).toBeVisible();
+    // Changing the robot later happens in Settings.
+    await openSettings(page, 'Robot');
+    await expect(page.getByRole('region', { name: 'Your robot', exact: true })).toContainText('Robot export.glb');
   } finally { await new Promise<void>((resolve, reject) => server.close(error => error ? reject(error) : resolve())); }
 });
 

@@ -376,7 +376,7 @@ export class RobotSceneController {
       }
       if (epoch !== this.loadEpoch || this.destroyed) return;
       if (missing) {
-        const message = 'No CAD model found. Add your original .gltf or .glb on the Robot logs page to view your robot.';
+        const message = 'No CAD model found. Add your original .gltf or .glb in Settings, under Robot, to view your robot.';
         if (!allowFallback) throw new Error(message);
         this.callbacks.onNotice(`${message} Using the practice robot for now.`);
         this.loadPlaceholder(); return;

@@ -1,0 +1,29 @@
+/* Settings: a short list of sections beside one panel. On a phone the list runs across the top. */
+.settings-page { display: flex; flex-direction: column; gap: 28px; max-width: 1040px; }
+.settings-layout { display: grid; grid-template-columns: 200px minmax(0, 1fr); gap: 40px; align-items: start; }
+.settings-nav ul { display: flex; flex-direction: column; gap: 2px; margin: 0; padding: 0; list-style: none; position: sticky; top: 24px; }
+.settings-nav button {
+  display: flex; align-items: center; gap: 10px; width: 100%; min-height: 40px; padding: 0 12px;
+  border: 0; border-radius: var(--radius-control); background: transparent; color: var(--muted-foreground);
+  font-size: 0.9375rem; font-weight: 500; text-align: start;
+}
+.settings-nav button svg { flex: none; width: 16px; height: 16px; }
+.settings-nav button:hover { background: var(--muted); color: var(--foreground); }
+.settings-nav button[aria-current='page'] { background: var(--secondary); color: var(--foreground); }
+.settings-nav button:focus-visible { outline: 2px solid var(--ring); outline-offset: 1px; }
+.settings-nav small { margin-inline-start: auto; display: inline-flex; align-items: center; gap: 6px; font-size: 0.75rem; font-weight: 500; }
+.settings-nav small::before { content: ''; width: 7px; height: 7px; border-radius: 50%; background: var(--border-strong); }
+.settings-nav small[data-state='done'] { color: var(--success-ink); }
+.settings-nav small[data-state='done']::before { background: var(--success); }
+
+.settings-panel { min-width: 0; padding: 28px; border: 1px solid var(--border); border-radius: var(--radius-card); background: var(--card); box-shadow: var(--elev-1); }
+.settings-panel h2 { font-size: 1.25rem; letter-spacing: -0.012em; }
+.settings-panel-text { max-width: 62ch; margin: 6px 0 24px; color: var(--muted-foreground); }
+
+@media (max-width: 760px) {
+  .settings-layout { grid-template-columns: minmax(0, 1fr); gap: 20px; }
+  .settings-nav ul { flex-direction: row; flex-wrap: wrap; position: static; }
+  .settings-nav button { min-height: 44px; width: auto; white-space: nowrap; }
+  .settings-nav small { display: none; }
+  .settings-panel { padding: 22px 18px; }
+}
