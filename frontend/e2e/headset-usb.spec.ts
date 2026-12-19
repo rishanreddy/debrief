@@ -121,5 +121,6 @@ test('one press opens a paired headset over USB, and the computer chooses what i
   await page.goto('/?view=vr');
   await page.getByRole('button', { name: 'Turn off headset access', exact: true }).click();
   await expect.poll(async () => (await cable()).forwarded).toEqual([]);
-  await expect(request.get(new URL('/api/health', link).href)).rejects.toThrow();
+  // The listener closes a moment after the port is released, so wait for it instead of asking once.
+  await expect.poll(() => request.get(new URL('/api/health', link).href).then(() => 'open', () => 'closed')).toBe('closed');
 });
