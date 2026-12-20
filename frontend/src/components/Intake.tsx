@@ -26,7 +26,7 @@ export function Intake({ intake, dragging }: { intake: IntakeControls; dragging:
       : ready ? <p className="intake-reassurance">AI is ready. New logs are reviewed automatically.{!intake.asset && !intake.model.isPending && <> No robot model yet. <Button variant="link" className="h-auto p-0" onClick={() => openSettings('robot')}>Add your robot</Button> to see each problem on it.</>}</p>
       : ai.data?.state === 'unavailable' ? <div className="intake-needs" role="alert"><p>{ai.data.message}</p>
         <div className="log-actions"><Button variant="outline" onClick={() => { void ai.refetch(); }}>Try again</Button><Button variant="ghost" onClick={() => openSettings('ai')}>AI settings</Button></div></div>
-      : ai.data?.state === 'needs_connection' ? <p className="intake-reassurance">The sample works as it is. To review your own log, <Button variant="link" className="h-auto p-0" onClick={() => openSettings('ai')}>connect AI in Settings</Button>.</p>
+      : ai.data?.state === 'needs_connection' ? <p className="intake-reassurance">Basic checks run on this computer. For more detailed explanations, <Button variant="link" className="h-auto p-0" onClick={() => openSettings('ai')}>connect AI in Settings</Button>.</p>
       : ai.data && <p className="intake-reassurance">{ai.data.message} <Button variant="link" className="h-auto p-0" onClick={() => openSettings('ai')}>Open AI settings</Button></p>}
     {intake.cad.isPending && <p className="setup-line" role="status"><LoaderCircle className="animate-spin" aria-hidden="true" />Saving your robot model...</p>}
     {intake.cad.error && <ErrorNotice error={intake.cad.error} title="Your CAD could not be saved" />}

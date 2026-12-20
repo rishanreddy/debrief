@@ -95,7 +95,7 @@ class Handler(BaseHTTPRequestHandler):
                 },
             )
         if path == "/session" and self.command == "POST":
-            identity = f"ses_{len(sessions) + 1}"
+            identity = f"ses_{uuid.uuid4().hex}"
             sessions[identity] = []
             return self.reply(200, {"id": identity, "title": body.get("title", "")})
         if path == "/session/status":

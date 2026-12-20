@@ -215,6 +215,23 @@ class LogStorage:
                 )
         return self.get(session_id)
 
+    def retry(self, session_id: str) -> LogImport:
+        with self.engine.begin() as connection:
+            changed = (
+                connection.execute(
+                    self.imports.update()
+                    .where(
+                        self.imports.c.id == session_id,
+                        self.imports.c.status.in_(("failed", "cancelled")),
+                    )
+                    .values(status="queued", attempts=0, cancel_requested=False, message=None)
+                    .returning(self.imports)
+                )
+                .mappings()
+                .first()
+            )
+        return self.summary(changed) if changed else self.get(session_id)
+
     def finish(
         self,
         session_id: str,

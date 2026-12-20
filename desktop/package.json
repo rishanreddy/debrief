@@ -1,7 +1,7 @@
 {
   "name": "debrief",
   "productName": "Debrief",
-  "version": "0.1.0-beta.4",
+  "version": "0.1.0-beta.5",
   "description": "See what went wrong with your FRC robot, on your own robot's CAD.",
   "author": "Rishan Reddy",
   "license": "MIT",
@@ -14,11 +14,15 @@
   "engines": {
     "node": ">=22.12.0"
   },
+  "overrides": {
+    "semver@7": "7.8.6",
+    "tar": "8.1.10"
+  },
   "scripts": {
     "build": "tsc -p tsconfig.json",
     "start": "npm run build && electron .",
     "server": "npm run build --prefix ../frontend && uv run --directory .. --locked python packaging/platform_tools.py && uv run --directory .. --locked pyinstaller packaging/debrief-server.spec --noconfirm --distpath packaging/dist --workpath packaging/build && uv run --directory .. --locked python packaging/smoke.py",
-    "package": "npm run server && npm run build && electron-builder --publish never",
+    "package": "npm run server && npm run build && electron-builder --publish never -c.mac.identity=- -c.mac.hardenedRuntime=false",
     "release": "npm run build && electron-builder --publish always"
   },
   "dependencies": {
@@ -27,7 +31,7 @@
   },
   "devDependencies": {
     "@types/node": "^24.12.0",
-    "electron": "^45.6.1",
+    "electron": "^45.8.2",
     "electron-builder": "^26.18.0",
     "typescript": "^7.0.2"
   }

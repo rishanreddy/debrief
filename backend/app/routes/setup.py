@@ -52,11 +52,10 @@ def update(value: SetupAction, request: Request):
     directory = request.app.state.log_storage.directory
     result: SetupProgress | SetupComplete
     if value.action == "finish":
-        if resolve_default(request).state != "ready":
-            raise HTTPException(409, "Connect an available AI before finishing setup.")
         if current_asset(directory) is None:
             raise HTTPException(409, "Upload your robot CAD before finishing setup.")
-        result = SetupComplete(completed_at=datetime.now(UTC), mode="automatic")
+        mode = "automatic" if resolve_default(request).state == "ready" else "basic"
+        result = SetupComplete(completed_at=datetime.now(UTC), mode=mode)
     elif value.action == "skip":
         result = SetupComplete(completed_at=datetime.now(UTC), mode="basic")
     else:

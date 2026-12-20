@@ -221,19 +221,23 @@ test('a browser without 3D graphics still has useful feedback and saved reports'
   await expect(page.getByRole('button', { name: 'Try a sample log', exact: true })).toBeEnabled();
 });
 
-test('a checked log can be reviewed again from the start, or deleted from the saved list', async ({ page, request }) => {
+test('a checked log can keep earlier reports, or be deleted from the saved list', async ({ page, request }) => {
   const sample = logImportSchema.parse(await (await request.post('/api/v1/sessions/sample')).json());
   await waitForImport(request, sample.id);
   await page.goto(`/?view=logs&log=${sample.id}`);
   await expect(page.getByRole('heading', { name: '1 possible issue', exact: true })).toBeVisible();
   const reports = async () => z.array(z.object({ id: z.string() })).parse(await (await request.get(`/api/v1/sessions/${sample.id}/reports`)).json()).map(item => item.id);
   const [before] = await reports();
+  if (!before) throw new Error('The original review is missing.');
   await page.getByRole('button', { name: 'Review again', exact: true }).click();
   const again = page.getByRole('alertdialog', { name: 'Review this log again?' });
   await expect(again).toContainText('notes');
-  await again.getByRole('button', { name: 'Delete results and review again', exact: true }).click();
-  // The old results are gone and the checks run again by themselves.
-  await expect.poll(async () => { const now = await reports(); return now.length === 1 && now[0] !== before; }).toBe(true);
+  await again.getByRole('button', { name: 'Start new review', exact: true }).click();
+  await expect.poll(async () => { const now = await reports(); return now.length === 2 && now[0] !== before && now[1] === before; }).toBe(true);
+  await openMoreOptions(page);
+  await page.getByText('Previous reports and analysis options', { exact: true }).click();
+  await page.getByLabel('Saved report', { exact: true }).selectOption(before);
+  await expect(page).toHaveURL(new RegExp(`report=${before}`));
   await expect(page.getByRole('heading', { name: '1 possible issue', exact: true })).toBeVisible();
 
   await page.getByRole('button', { name: 'All saved logs', exact: true }).click();

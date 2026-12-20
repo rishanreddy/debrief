@@ -173,6 +173,20 @@ def test_ready_removal_cascades_signals(client: TestClient):
         assert connection.scalar(sa.select(sa.func.count()).select_from(store.signals)) == 0
 
 
+def test_retry_cancelled_import_reuses_the_original_and_session(client: TestClient):
+    source = upload(client).json()
+    root = f"/api/v1/sessions/{source['id']}"
+    client.post(f"{root}/cancel")
+    assert finish(client, source["id"])["status"] == "cancelled"
+    for _ in range(2):
+        retry = client.post(f"{root}/retry")
+        assert retry.status_code == 202 and retry.json()["status"] == "queued"
+        assert retry.json()["id"] == source["id"]
+    assert finish(client, source["id"])["status"] == "ready"
+    assert client.post(f"{root}/retry").json()["status"] == "ready"
+    assert client.get(f"{root}/source").content == sample_log()
+
+
 @pytest.mark.parametrize("damage", ["missing", "corrupt"])
 def test_damaged_saved_readings_preserve_the_original(client: TestClient, damage: str):
     source = upload(client).json()

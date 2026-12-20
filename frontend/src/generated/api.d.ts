@@ -215,6 +215,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/sessions/{session_id}/retry": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Retry */
+        post: operations["retry_api_v1_sessions__session_id__retry_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/sessions/{session_id}/signals": {
         parameters: {
             query?: never;
@@ -1720,7 +1737,7 @@ export interface components {
             app: string;
             /**
              * Version
-             * @default 0.1.0-beta.4
+             * @default 0.1.0-beta.5
              */
             version: string;
             /**
@@ -2216,7 +2233,7 @@ export interface components {
             status: "ready" | "not_ready";
             /**
              * Version
-             * @default 0.1.0-beta.4
+             * @default 0.1.0-beta.5
              */
             version: string;
             /** Checks */
@@ -2946,6 +2963,37 @@ export interface operations {
         responses: {
             /** @description Successful Response */
             200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PendingImport"] | components["schemas"]["ReadyImport"] | components["schemas"]["FailedImport"] | components["schemas"]["CancelledImport"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    retry_api_v1_sessions__session_id__retry_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                session_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            202: {
                 headers: {
                     [name: string]: unknown;
                 };

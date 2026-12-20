@@ -7,6 +7,7 @@ computer, so the bundled AI libraries are exercised). Uses only the standard lib
 
 import json
 import os
+import queue
 import socket
 import subprocess
 import sys
@@ -126,9 +127,11 @@ def stop(process: subprocess.Popen) -> None:
 
 
 def main(server: Path = SERVER, dist: Path = DIST) -> None:
-    port = free_port()
-    base = f"http://127.0.0.1:{port}"
-    with tempfile.TemporaryDirectory() as scratch:
+    with tempfile.TemporaryDirectory() as scratch, socket.socket() as occupied:
+        # Make the preferred address unavailable. The packaged launcher must reserve another one.
+        occupied.bind(("127.0.0.1", 0))
+        occupied.listen()
+        port = occupied.getsockname()[1]
         models = Path(scratch) / "models"
         (models / "robot").mkdir(parents=True)
         (models / "component-map.json").write_bytes(
@@ -139,6 +142,7 @@ def main(server: Path = SERVER, dist: Path = DIST) -> None:
                 str(server),
                 "--port",
                 str(port),
+                "--desktop",
                 "--data-dir",
                 f"{scratch}/data",
                 "--models-dir",
@@ -148,6 +152,8 @@ def main(server: Path = SERVER, dist: Path = DIST) -> None:
             ],
             # Nothing from this machine's PATH: the build must carry everything it needs. Windows
             # still needs its system folders to open sockets.
+            stdout=subprocess.PIPE,
+            text=True,
             env={
                 "DEBRIEF_DETECT_LOCAL_AI": "0",
                 "PATH": "",
@@ -163,7 +169,25 @@ def main(server: Path = SERVER, dist: Path = DIST) -> None:
                 },
             },
         )
+        listening = queue.Queue()
+
+        def read_stdout():
+            for line in process.stdout:
+                if line.startswith("DEBRIEF_PORT="):
+                    listening.put(int(line.split("=", 1)[1]))
+                else:
+                    print(line, end="")
+            listening.put(None)
+
+        threading.Thread(target=read_stdout, daemon=True).start()
         try:
+            try:
+                actual_port = listening.get(timeout=90)
+            except queue.Empty:
+                actual_port = None
+            if actual_port is None or actual_port == port:
+                raise SystemExit("Smoke test failed: the server did not choose a free address")
+            base = f"http://127.0.0.1:{actual_port}"
             wait(
                 lambda: call(f"{base}/api/health")["status"] == "ok", 90, "the server did not start"
             )

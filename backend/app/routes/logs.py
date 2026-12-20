@@ -8,7 +8,6 @@ from typing import Annotated
 from uuid import UUID, uuid4
 
 import pyarrow as pa
-import sqlalchemy as sa
 from fastapi import APIRouter, HTTPException, Query, Request
 from fastapi import Path as PathParam
 from fastapi.responses import FileResponse, JSONResponse, Response
@@ -267,25 +266,21 @@ def cancel(session_id: UUID, request: Request):
     return store.cancel(str(session_id))
 
 
+@router.post("/{session_id}/retry", response_model=LogImport, status_code=202)
+def retry(session_id: UUID, request: Request):
+    try:
+        return storage(request).retry(str(session_id))
+    except KeyError:
+        raise HTTPException(404, "This saved log is no longer available.") from None
+
+
 @router.delete("/{session_id}", status_code=204)
 def remove(session_id: UUID, request: Request):
-    store = storage(request)
-    current(store, session_id)
-    jobs = request.app.state.analysis_storage.tables["analysis_jobs"]
-    with store.engine.connect() as connection:
-        active = connection.scalar(
-            sa.select(sa.func.count())
-            .select_from(jobs)
-            .where(
-                jobs.c.session_id == str(session_id), jobs.c.status.in_(("queued", "processing"))
-            )
-        )
-    if active:
-        raise HTTPException(
-            409, "Cancel the active check and wait for it to stop before removing this log."
-        )
+    storage(request)
     try:
-        store.remove(str(session_id))
+        request.app.state.analysis_storage.remove_log(str(session_id))
+    except KeyError:
+        raise HTTPException(404, "This saved log is no longer available.") from None
     except ValueError as error:
         raise HTTPException(409, str(error)) from error
     return Response(status_code=204)

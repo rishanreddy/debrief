@@ -16,10 +16,7 @@ import { Stepper } from './ui/stepper';
 
 const STEPS = [{ id: 'ai', label: 'Connect AI' }, { id: 'robot', label: 'Add your robot' }] as const;
 
-/**
- * The first screen on a new computer. Two things only a person can give: permission to use an AI,
- * and the robot's 3D model. Nothing else is shown, so nothing else can be confusing.
- */
+/** A new team can set up AI and CAD independently, or start with local checks. */
 export function SetupWizard({ state }: { state: z.infer<typeof setupStateSchema> }) {
   const client = useQueryClient();
   const ai = useAIDefault();
@@ -50,16 +47,15 @@ export function SetupWizard({ state }: { state: z.infer<typeof setupStateSchema>
       <div className="setup-stage" aria-busy={save.isPending}>
         <h2 ref={heading} tabIndex={-1}>{step === 'ai' ? 'Connect an AI' : 'Add your robot’s original CAD'}</h2>
         {step === 'ai' ? <>
-          <p>AI explains each problem in plain words and finds the part on your robot. It is the one thing Debrief cannot do without.</p>
+          <p>Debrief can check logs on this computer. Connect AI for more detailed explanations and help finding parts on your robot.</p>
           {aiStatus}
-          {aiReady && <Button disabled={save.isPending} onClick={() => save.mutate('robot')}>Continue to robot<ArrowRight data-icon="inline-end" /></Button>}
+          <Button variant={aiReady ? 'default' : 'outline'} disabled={save.isPending} onClick={() => save.mutate('robot')}>{aiReady ? 'Continue to robot' : 'Continue without AI'}<ArrowRight data-icon="inline-end" /></Button>
         </> : <>
           <p>Choose the .glb file from your CAD, or the whole export folder for a .gltf. Debrief keeps your model exactly as it is.</p>
           <CadStatus intake={intake} />
           <p className="setup-autonomy">No component tagging is required. You can see how Debrief reads your model any time in Settings.</p>
-          {!aiReady && aiStatus}
           <div className="log-actions"><Button variant="ghost" disabled={save.isPending || intake.cad.isPending} onClick={() => save.mutate('ai')}><ArrowLeft data-icon="inline-start" />Back</Button>
-            <Button disabled={!robotReady || !aiReady || save.isPending} onClick={() => save.mutate('finish')}>{save.isPending ? 'Saving setup...' : 'Start reviewing logs'}<ArrowRight data-icon="inline-end" /></Button></div>
+            <Button disabled={!robotReady || save.isPending} onClick={() => save.mutate('finish')}>{save.isPending ? 'Saving setup...' : 'Start reviewing logs'}<ArrowRight data-icon="inline-end" /></Button></div>
         </>}
         {save.error && <ErrorNotice error={save.error} title="Setup could not be saved" />}
       </div>

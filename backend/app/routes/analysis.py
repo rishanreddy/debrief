@@ -243,6 +243,8 @@ def submit(
     value = value.model_copy(update={"model_context": context})
     try:
         return repo.submit(str(session_id), value, idempotency_key)
+    except KeyError:
+        raise HTTPException(404, "This saved log is no longer available.") from None
     except ValueError as error:
         raise HTTPException(409, str(error)) from None
 
