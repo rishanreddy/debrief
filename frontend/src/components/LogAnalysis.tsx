@@ -4,7 +4,6 @@ import { useIsMutating, useMutation, useQuery, useQueryClient } from '@tanstack/
 import { z } from 'zod';
 import { Check, Info, LoaderCircle, RotateCcw, TriangleAlert } from 'lucide-react';
 import { analysisApi } from '../services/analysis';
-import { logsApi } from '../services/logs';
 import { useAIDefault, useAISetup } from '../hooks/useAI';
 import { useReviewStream } from '../hooks/useReviewStream';
 import type { IntakeControls } from '../hooks/useIntake';
@@ -94,20 +93,6 @@ export function LogAnalysis({ sessionId, intake, sampleData = false, children }:
   }, [carrying, carryingOver, fingerprint, assetId, carryOver]);
   const cancel = useMutation({ mutationFn: (id: string) => analysisApi.cancel(id), onSuccess: () => { void client.invalidateQueries({ queryKey: ['analysis-jobs', sessionId] }); } });
   const [confirmAgain, setConfirmAgain] = useState(false);
-  // Deleting the results lets the log be reviewed from the start: AI is asked again instead of
-  // reusing its earlier replies, and notes on the old findings go with them.
-  const again = useMutation({ mutationFn: () => logsApi.clearResults(sessionId), onSuccess: async () => {
-    attempted.current.clear();
-    setParameters(previous => { const next = new URLSearchParams(previous); next.delete('report'); next.delete('finding'); return next; }, { replace: true });
-    client.removeQueries({ queryKey: ['analysis-reports', sessionId] });
-    await Promise.all([
-      client.invalidateQueries({ queryKey: ['analysis-jobs', sessionId] }),
-      client.invalidateQueries({ queryKey: ['analysis-reports', sessionId] }),
-      client.invalidateQueries({ queryKey: ['headset-reports'] }),
-    ]);
-    // Without AI nothing starts by itself, so the basic checks run again.
-    if (!connection || !modelId) basic.mutate(undefined);
-  } });
   const report = reports.data?.find(item => item.id === parameters.get('report')) ?? reports.data?.[0];
   const completedReportId = jobs.data?.find(item => item.report_id)?.report_id;
   useEffect(() => {
@@ -209,7 +194,7 @@ export function LogAnalysis({ sessionId, intake, sampleData = false, children }:
           {!pending && (aiUnavailable || failedLatest || withheld) && <>
             <Button disabled={!canRetry} onClick={retry}>Try again</Button>
             <Button variant="ghost" onClick={setup.open}>Change AI</Button></>}
-          {!pending && report && !waitingToStart && <Button variant="ghost" size="sm" disabled={again.isPending} onClick={() => setConfirmAgain(true)}>
+          {!pending && report && !waitingToStart && <Button variant="ghost" size="sm" disabled={!canRetry} onClick={() => setConfirmAgain(true)}>
             <RotateCcw data-icon="inline-start" />Review again</Button>}
         </div>
       </div>
@@ -223,11 +208,11 @@ export function LogAnalysis({ sessionId, intake, sampleData = false, children }:
       {needsAI && ai.data && !sampleData && <AIConnectPrompt ai={ai.data} onRetry={() => { void ai.refetch(); }} />}
       {ai.error && <ErrorNotice error={ai.error} title="AI settings could not be loaded" onRetry={() => { void ai.refetch(); }} />}
       {report?.model_asset_id && assetId && report.model_asset_id !== assetId && !pending && <p role="status" className="log-hint">New CAD is ready. Saved results still show their original robot.{canRun ? ' Review again to place findings on the new model.' : ''}</p>}
-      {[run.error, basic.error, cancel.error, again.error].map((error, index) => error && !/already being checked/i.test(error.message) && <ErrorNotice key={index} error={error} />)}
+      {[run.error, basic.error, cancel.error].map((error, index) => error && !/already being checked/i.test(error.message) && <ErrorNotice key={index} error={error} />)}
       <AlertDialog open={confirmAgain} onOpenChange={setConfirmAgain}>
         <AlertDialogContent><AlertDialogHeader><AlertDialogTitle>Review this log again?</AlertDialogTitle>
-          <AlertDialogDescription>Debrief deletes this log’s results, including notes and “Not a problem” choices, then checks it again from the start{connection ? ' with AI' : ''}. The log and your robot model stay.</AlertDialogDescription></AlertDialogHeader>
-          <AlertDialogFooter><AlertDialogCancel>Keep results</AlertDialogCancel><AlertDialogAction onClick={() => again.mutate()}>Delete results and review again</AlertDialogAction></AlertDialogFooter>
+          <AlertDialogDescription>{connection && modelId ? 'Run another AI review with the current settings.' : 'Run the basic checks again.'} Earlier reports and their notes stay available under Saved report.</AlertDialogDescription></AlertDialogHeader>
+          <AlertDialogFooter><AlertDialogCancel>Cancel</AlertDialogCancel><AlertDialogAction disabled={!canRetry} onClick={retry}>Start new review</AlertDialogAction></AlertDialogFooter>
         </AlertDialogContent>
       </AlertDialog>
     </section>

@@ -6,7 +6,9 @@
 """
 
 import argparse
+import errno
 import multiprocessing
+import socket
 import sys
 from pathlib import Path
 
@@ -21,6 +23,7 @@ def main() -> int:
         return 0
     parser = argparse.ArgumentParser(prog="debrief-server")
     parser.add_argument("--port", type=int, required=True)
+    parser.add_argument("--desktop", action="store_true", help="Start the desktop app's backend")
     parser.add_argument("--data-dir", type=Path, required=True)
     parser.add_argument("--models-dir", type=Path, required=True)
     parser.add_argument("--frontend-dist", type=Path, required=True)
@@ -30,9 +33,29 @@ def main() -> int:
     from backend.app.main import create_app
 
     app = create_app(
-        frontend_dist=args.frontend_dist, models_dir=args.models_dir, data_dir=args.data_dir
+        frontend_dist=args.frontend_dist,
+        models_dir=args.models_dir,
+        data_dir=args.data_dir,
+        desktop_sign_in=args.desktop,
     )
-    uvicorn.run(app, host="127.0.0.1", port=args.port, workers=1, log_level="warning")
+    if not args.desktop:
+        uvicorn.run(app, host="127.0.0.1", port=args.port, workers=1, log_level="warning")
+        return 0
+
+    # Keep the socket reserved from the moment we choose a port until the server shuts down.
+    with socket.socket() as listener:
+        if sys.platform == "win32":
+            listener.setsockopt(socket.SOL_SOCKET, socket.SO_EXCLUSIVEADDRUSE, 1)
+        else:
+            listener.setsockopt(socket.SOL_SOCKET, socket.SO_REUSEADDR, 1)
+        try:
+            listener.bind(("127.0.0.1", args.port))
+        except OSError as error:
+            if error.errno != errno.EADDRINUSE and getattr(error, "winerror", None) != 10013:
+                raise
+            listener.bind(("127.0.0.1", 0))
+        print(f"DEBRIEF_PORT={listener.getsockname()[1]}", flush=True)
+        uvicorn.Server(uvicorn.Config(app, log_level="warning")).run(sockets=[listener])
     return 0
 
 

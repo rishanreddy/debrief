@@ -12,6 +12,9 @@ test.use({ configured: false });
 test.beforeEach(async ({ request }) => {
   await resetModels();
   await request.delete('/api/v1/model-assets/current');
+  // A log saved by an earlier journey would bring its earlier reviews back, AI ones included.
+  const saved = z.object({ items: z.array(z.object({ id: z.string() })) }).parse(await (await request.get('/api/v1/sessions')).json());
+  for (const log of saved.items) await request.delete(`/api/v1/sessions/${log.id}`);
   const accounts = z.array(connectionSchema).parse(await (await request.get('/api/v1/ai/connections')).json());
   for (const account of accounts) if (account.state === 'connected') await request.post(`/api/v1/ai/connections/${account.id}/disconnect`, { data: {} });
 });
@@ -93,13 +96,6 @@ test('first launch guides AI and original CAD setup, resumes after reload, and s
     await request.put('/api/v1/setup', { data: { action: 'ready' } });
     await page.reload();
     await expect(page.getByRole('heading', { name: 'Add your robot’s original CAD', exact: true })).toBeVisible();
-    const accounts = z.array(connectionSchema).parse(await (await request.get('/api/v1/ai/connections')).json());
-    const account = accounts.find(item => item.state === 'connected'); if (!account) throw new Error('No connected AI');
-    await request.post(`/api/v1/ai/connections/${account.id}/disconnect`, { data: {} });
-    await page.getByRole('button', { name: 'Start reviewing logs', exact: true }).click();
-    await expect(page.getByRole('alert')).toContainText('Connect an available AI');
-    await expect(page.getByRole('button', { name: 'Start reviewing logs', exact: true })).toBeDisabled();
-    await connect();
     expect((await new AxeBuilder({ page }).withTags(['wcag2a', 'wcag2aa', 'wcag21aa', 'wcag22aa']).analyze()).violations).toEqual([]);
     expect(calls.reviews).toBe(0);
     await page.getByRole('button', { name: 'Start reviewing logs', exact: true }).click();
@@ -119,6 +115,20 @@ test('first launch guides AI and original CAD setup, resumes after reload, and s
     await openSettings(page, 'Robot');
     await expect(page.getByRole('region', { name: 'Your robot', exact: true })).toContainText('Robot export.glb');
   } finally { await new Promise<void>((resolve, reject) => server.close(error => error ? reject(error) : resolve())); }
+});
+
+test('a team can add its robot during setup and check a real log without an AI account', async ({ page, request }) => {
+  await page.goto('/?view=logs');
+  await page.getByRole('button', { name: 'Continue without AI', exact: true }).click();
+  await expect(page.getByRole('heading', { name: 'Add your robot’s original CAD', exact: true })).toBeVisible();
+  const original = await installModel({ format: 'glb', motorName: 'Power distribution hub' });
+  await page.getByLabel('Choose robot log or CAD files').setInputFiles(original);
+  await page.getByRole('button', { name: 'Start reviewing logs', exact: true }).click();
+  await expect(page.getByRole('heading', { name: 'Drop your robot log here', exact: true })).toBeVisible();
+  expect(await (await request.get('/api/v1/setup')).json()).toMatchObject({ state: 'complete', mode: 'basic' });
+  await page.getByLabel('Choose robot log or CAD files').setInputFiles(resolve(import.meta.dirname, '../../backend/tests/fixtures/ds/2025_08_07 18_25_32 Thu.dsevents'));
+  await expect(page.getByRole('heading', { name: 'Basic checks finished', exact: true })).toBeVisible();
+  await expect(page.getByRole('heading', { name: /^\d+ possible issue/ })).toBeVisible();
 });
 
 test('setup can be deferred without an account, and a first-run settings failure can be retried', async ({ page }) => {

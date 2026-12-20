@@ -369,6 +369,18 @@ def test_signing_in_uses_pkce_and_stores_the_granted_key_only_in_the_keychain(cl
     assert len(client.get("/api/v1/ai/connections").json()) == 1
 
 
+def test_desktop_sign_in_tells_the_user_to_return_to_the_app(client, openrouter):
+    client.app.state.desktop_sign_in = True
+    _, query = sign_in(client, openrouter)
+    callback = urlsplit(query["callback_url"]).path
+    result = client.get(callback, params={"code": "one-time-code"}, follow_redirects=False)
+    assert result.status_code == 200
+    assert "Return to the Debrief app to continue." in result.text
+    assert "one-time-code" not in result.text and openrouter.key not in result.text
+    assert result.headers["cache-control"] == "no-store"
+    assert client.get("/api/v1/ai/default").json()["state"] == "ready"
+
+
 def test_signing_in_again_replaces_the_key_of_the_one_openrouter_connection(client, openrouter):
     for key in ("sk-or-first", "sk-or-second"):
         openrouter.key = key

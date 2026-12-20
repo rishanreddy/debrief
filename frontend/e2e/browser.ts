@@ -92,7 +92,7 @@ export const CAD_LOAD = { timeout: 45_000 };
 /** A saved log opens on one page: the robot beside its findings. Its address appears once it is saved. */
 export async function toRobot(page: Page): Promise<void> {
   await expect(page).toHaveURL(/log=/);
-  await expect(page.getByRole('group', { name: 'Robot CAD view', exact: true })).toBeVisible();
+  await expect(page.getByRole('group', { name: 'Robot CAD view', exact: true })).toBeVisible(CAD_LOAD);
 }
 
 
@@ -156,9 +156,11 @@ export async function workspaceAction(page: Page, name: string) {
     return;
   }
   const menu = page.getByRole('button', { name: 'Menu', exact: true });
-  if (await menu.isVisible()) await menu.click();
   const label = name === 'VR workspace' || name === 'Use a headset' ? 'Review in VR' : name === 'Robot logs' ? 'Check a log' : name;
-  await page.getByRole('button', { name: label === 'Settings' || label === 'Help' ? new RegExp(`^${label}$`) : new RegExp(`^${label}`) }).click();
+  const action = page.getByRole('button', { name: label === 'Settings' || label === 'Help' ? new RegExp(`^${label}$`) : new RegExp(`^${label}`) });
+  await expect(menu.or(action).first()).toBeVisible();
+  if (await menu.isVisible()) await menu.click();
+  await action.click();
 }
 
 /** Settings is one page. Each part of it is a section in a short list beside the panel. */

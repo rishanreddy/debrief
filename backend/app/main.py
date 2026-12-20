@@ -100,6 +100,7 @@ def create_app(
     models_dir: Path | None = None,
     data_dir: Path | None = None,
     start_import_worker: bool | None = None,
+    desktop_sign_in: bool = False,
 ) -> FastAPI:
     dist = frontend_dist or Path(os.getenv("FRONTEND_DIST_DIR") or PROJECT_ROOT / "frontend/dist")
     model_assets = models_dir or Path(
@@ -186,6 +187,7 @@ def create_app(
             app.state.log_storage.close()
 
     app = FastAPI(title="Debrief", version=VERSION, lifespan=lifespan)
+    app.state.desktop_sign_in = desktop_sign_in
     app.state.diagnostics = DemoDiagnostics()
     app.state.model_assets = model_assets
     app.include_router(router)

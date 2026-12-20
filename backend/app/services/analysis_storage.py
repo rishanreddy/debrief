@@ -24,6 +24,7 @@ class AnalysisStorage:
     def __init__(self, logs: LogStorage):
         self.logs = logs
         self.engine = logs.engine
+        self._submission_lock = FileLock(str(logs.directory / "analysis-submit.lock"), timeout=10)
         metadata = sa.MetaData()
         self.tables = {
             name: sa.Table(name, metadata, autoload_with=self.engine)
@@ -118,8 +119,27 @@ class AnalysisStorage:
         return self.job_model(row)
 
     def submit(self, session_id: str, request: AnalysisRequest, key: str) -> AnalysisJob:
-        with FileLock(str(self.logs.directory / "analysis-submit.lock"), timeout=10):
+        with self._submission_lock:
+            self.logs.get(session_id)
             return self._submit(session_id, request, key)
+
+    def remove_log(self, session_id: str) -> None:
+        with self._submission_lock:
+            self.logs.get(session_id)
+            jobs = self.tables["analysis_jobs"]
+            with self.engine.connect() as connection:
+                active = connection.scalar(
+                    sa.select(sa.func.count())
+                    .select_from(jobs)
+                    .where(
+                        jobs.c.session_id == session_id, jobs.c.status.in_(("queued", "processing"))
+                    )
+                )
+            if active:
+                raise ValueError(
+                    "Cancel the active check and wait for it to stop before removing this log."
+                )
+            self.logs.remove(session_id)
 
     def _submit(self, session_id: str, request: AnalysisRequest, key: str) -> AnalysisJob:
         table = self.tables["analysis_jobs"]

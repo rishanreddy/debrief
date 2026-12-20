@@ -102,6 +102,12 @@ function SavedLog({ source, intake, onRemoved, onBack }: { source: LogImport; in
   const [exploring, setExploring] = useState(false);
   const [confirmRemove, setConfirmRemove] = useState(false);
   const cancel = useMutation({ mutationFn: () => logsApi.cancel(source.id), onSuccess: () => { void queryClient.invalidateQueries({ queryKey: ['saved-log', source.id] }); } });
+  const retry = useMutation({ mutationFn: () => logsApi.retry(source.id), onSuccess: queued => {
+    cancel.reset();
+    queryClient.setQueryData(['saved-log', source.id], queued);
+    void queryClient.invalidateQueries({ queryKey: ['saved-logs'] });
+  } });
+  const retryImport = <Button variant="outline" disabled={retry.isPending} onClick={() => retry.mutate()}>Retry import</Button>;
   const remove = useMutation({ mutationFn: () => logsApi.remove(source.id), onSuccess: () => {
     clearReportDrafts(source.id);
     const reports = queryClient.getQueryData<AnalysisReport[]>(['analysis-reports', source.id]) ?? [];
@@ -126,10 +132,10 @@ function SavedLog({ source, intake, onRemoved, onBack }: { source: LogImport; in
         <Button variant="outline" onClick={() => cancel.mutate()} disabled={cancel.isPending || cancel.isSuccess}>Cancel import</Button></div>;
       break;
     case 'failed':
-      content = <Alert variant="destructive"><CircleAlert aria-hidden="true" /><AlertTitle>This log could not be opened</AlertTitle><AlertDescription>{source.message} You can remove the saved copy below and choose another file.</AlertDescription></Alert>;
+      content = <><Alert variant="destructive"><CircleAlert aria-hidden="true" /><AlertTitle>This log could not be opened</AlertTitle><AlertDescription>{source.message}</AlertDescription></Alert>{retryImport}</>;
       break;
     case 'cancelled':
-      content = <Alert variant="info"><Info aria-hidden="true" /><AlertTitle>Import cancelled</AlertTitle><AlertDescription>Choose another log, or remove this saved copy and try the file again.</AlertDescription></Alert>;
+      content = <><Alert variant="info"><Info aria-hidden="true" /><AlertTitle>Import cancelled</AlertTitle><AlertDescription>You can reopen the copy saved on this computer.</AlertDescription></Alert>{retryImport}</>;
       break;
     case 'ready': case 'partial':
       content = <>
@@ -161,7 +167,7 @@ function SavedLog({ source, intake, onRemoved, onBack }: { source: LogImport; in
       <Button variant="outline" size="sm" className="report-upload" disabled={intake.busy} onClick={() => intake.files.current?.click()}><Upload data-icon="inline-start" />Choose another log</Button>
     </header>
     {content}
-    {cancel.error && <ErrorNotice error={cancel.error} />}{remove.error && <ErrorNotice error={remove.error} />}
+    {cancel.error && <ErrorNotice error={cancel.error} />}{retry.error && <ErrorNotice error={retry.error} />}{remove.error && <ErrorNotice error={remove.error} />}
     {source.status !== 'ready' && source.status !== 'partial' && <details className="log-file-details"><summary>File information and options</summary>{fileContent}</details>}
   </section>;
 }

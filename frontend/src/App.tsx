@@ -23,6 +23,16 @@ function useViewerPreload() {
 
 export default function App() {
   useViewerPreload();
+  useEffect(() => {
+    // Desktop sign-in finishes in the system browser. Refresh active AI panels on return.
+    if (!navigator.userAgent.includes('Electron/')) return;
+    function refreshAI() {
+      void queryClient.invalidateQueries({ queryKey: ['ai-default'] });
+      void queryClient.invalidateQueries({ queryKey: ['ai-connections'] });
+    }
+    window.addEventListener('focus', refreshAI);
+    return () => window.removeEventListener('focus', refreshAI);
+  }, []);
   return <QueryClientProvider client={queryClient}><BrowserRouter>
     <Routes><Route path="/headset" element={<HeadsetPage />} /><Route path="*" element={<Dashboard />} /></Routes>
   </BrowserRouter></QueryClientProvider>;

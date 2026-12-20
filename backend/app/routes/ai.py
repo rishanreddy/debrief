@@ -7,7 +7,7 @@ from datetime import UTC, datetime
 from uuid import UUID, uuid4
 
 from fastapi import APIRouter, HTTPException, Request
-from fastapi.responses import RedirectResponse
+from fastapi.responses import HTMLResponse, RedirectResponse
 
 from ..ai_models import (
     AIChoice,
@@ -368,34 +368,54 @@ def openrouter_sign_in(value: OAuthStart, request: Request):
     )
 
 
-@router.get("/oauth/openrouter/callback/{state}", include_in_schema=False)
-def openrouter_callback(state: str, request: Request):
-    parameters = request.state.oauth_parameters
+def sign_in_result(
+    request: Request,
+    *,
+    session: str | UUID | None,
+    account: AIConnection | None = None,
+    cancelled: bool = False,
+):
     headers = {
         "Cache-Control": "no-store",
         "Referrer-Policy": "no-referrer",
-        "Content-Security-Policy": "default-src 'none'; base-uri 'none'",
+        "Content-Security-Policy": "default-src 'none'; base-uri 'none'; frame-ancestors 'none'",
     }
+    if request.app.state.desktop_sign_in:
+        if account:
+            title, instructions = "AI connected", "Return to the Debrief app to continue."
+        elif cancelled:
+            title, instructions = "Sign-in cancelled", "Return to Debrief to try again."
+        else:
+            title, instructions = "Sign-in could not finish", "Start a new sign-in in Debrief."
+        return HTMLResponse(
+            f'<!doctype html><html lang="en"><meta charset="utf-8"><title>{title} · Debrief</title>'
+            f"<main><h1>{title}</h1><p>{instructions}</p></main></html>",
+            headers=headers,
+        )
+    suffix = f"&log={session}" if session else ""
+    if account:
+        target = f"/?ai=connected&connection={account.id}"
+    else:
+        target = f"/?ai=settings&ai_status={'cancelled' if cancelled else 'failed'}"
+    return RedirectResponse(target + suffix, status_code=303, headers=headers)
+
+
+@router.get("/oauth/openrouter/callback/{state}", include_in_schema=False)
+def openrouter_callback(state: str, request: Request):
+    parameters = request.state.oauth_parameters
     session = None
     try:
         session = ai_openrouter.session_of(ai_openrouter.attempt(connections(request), state))
     except ConnectionProblem:
         pass
-    suffix = f"&log={session}" if session else ""
     code = parameters.get("code")
     try:
         account = ai_openrouter.finish(connections(request), state, code, parameters.get("error"))
     except Exception as error:
         # A one-time code that did not exchange cannot be retried, so start the sign-in again.
         cancelled = isinstance(error, ConnectionProblem) and not code
-        return RedirectResponse(
-            f"/?ai=settings&ai_status={'cancelled' if cancelled else 'failed'}" + suffix,
-            status_code=303,
-            headers=headers,
-        )
-    return RedirectResponse(
-        f"/?ai=connected&connection={account.id}" + suffix, status_code=303, headers=headers
-    )
+        return sign_in_result(request, session=session, cancelled=cancelled)
+    return sign_in_result(request, session=session, account=account)
 
 
 @router.get("/oauth/chatgpt/callback", include_in_schema=False)
@@ -421,18 +441,6 @@ def callback(request: Request):
             redirect_uri=f"http://127.0.0.1:{request.url.port or 80}/oauth/chatgpt/callback",
         )
     except Exception:
-        status = "cancelled" if attempt and parameters.get("error") == "access_denied" else "failed"
-        return RedirectResponse(
-            "/?ai=settings&ai_status=" + status + (f"&log={session_id}" if session_id else ""),
-            status_code=303,
-            headers={
-                "Cache-Control": "no-store",
-                "Referrer-Policy": "no-referrer",
-                "Content-Security-Policy": "default-src 'none'; base-uri 'none'",
-            },
-        )
-    return RedirectResponse(
-        f"/?ai=connected&connection={account.id}" + (f"&log={session_id}" if session_id else ""),
-        status_code=303,
-        headers={"Cache-Control": "no-store", "Referrer-Policy": "no-referrer"},
-    )
+        cancelled = bool(attempt and parameters.get("error") == "access_denied")
+        return sign_in_result(request, session=session_id, cancelled=cancelled)
+    return sign_in_result(request, session=session_id, account=account)

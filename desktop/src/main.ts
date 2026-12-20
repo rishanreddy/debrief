@@ -6,9 +6,10 @@
 import { app, BrowserWindow, dialog, shell } from 'electron';
 import { spawn, spawnSync, type ChildProcess } from 'node:child_process';
 import { copyFileSync, existsSync, mkdirSync } from 'node:fs';
-import { createServer } from 'node:net';
 import { homedir } from 'node:os';
 import { delimiter, join, resolve } from 'node:path';
+import { createInterface } from 'node:readline';
+import { setTimeout as delay } from 'node:timers/promises';
 import log from 'electron-log/main';
 import { autoUpdater } from 'electron-updater';
 
@@ -26,23 +27,6 @@ log.transports.file.level = 'info';
 
 function resource(...parts: string[]): string {
   return app.isPackaged ? join(process.resourcesPath, ...parts) : join(repository, ...parts);
-}
-
-/** The wanted port on this computer only, or with 0 any free one. */
-function probePort(wanted: number): Promise<number> {
-  return new Promise((done, fail) => {
-    const probe = createServer();
-    probe.once('error', fail);
-    probe.listen(wanted, '127.0.0.1', () => {
-      const address = probe.address();
-      probe.close(() => (address && typeof address === 'object' ? done(address.port) : fail(new Error('No free port'))));
-    });
-  });
-}
-
-/** The usual port, or another one if a different program is using it. */
-function freePort(): Promise<number> {
-  return probePort(PREFERRED_PORT).catch(() => probePort(0));
 }
 
 /** Apps opened from the Dock or Start menu get a short PATH; add where OpenCode is usually installed. */
@@ -68,42 +52,63 @@ function folders(): { data: string; models: string } {
   return { data, models };
 }
 
-function startServer(port: number): ChildProcess {
+async function startServer(): Promise<string> {
   const { data, models } = folders();
   const frontend = app.isPackaged ? resource('frontend') : resource('frontend', 'dist');
-  const options = ['--port', String(port), '--data-dir', data, '--models-dir', models, '--frontend-dist', frontend];
+  const options = ['--port', String(PREFERRED_PORT), '--desktop', '--data-dir', data, '--models-dir', models, '--frontend-dist', frontend];
   const executable = app.isPackaged
     ? resource('server', process.platform === 'win32' ? 'debrief-server.exe' : 'debrief-server')
     : 'uv';
-  const args = app.isPackaged ? options : ['run', 'python', '-m', 'backend.server', ...options];
+  const args = app.isPackaged ? options : ['run', '--locked', 'python', '-m', 'backend.server', ...options];
   const child = spawn(executable, args, {
     cwd: app.isPackaged ? undefined : repository,
     env: { ...process.env, PATH: searchPath() },
     stdio: ['ignore', 'pipe', 'pipe'],
     windowsHide: true,
   });
-  child.stdout?.on('data', chunk => log.info(`[server] ${String(chunk).trimEnd()}`));
+  server = child;
+  const stdout = createInterface({ input: child.stdout });
+  stdout.on('line', line => log.info(`[server] ${line}`));
   child.stderr?.on('data', chunk => log.warn(`[server] ${String(chunk).trimEnd()}`));
-  child.once('exit', code => {
-    server = null;
-    if (quitting) return;
-    log.error(`The Debrief server stopped (code ${code}).`);
-    dialog.showErrorBox('Debrief stopped', `Debrief's server stopped unexpectedly. Open Debrief again. If it keeps happening, send the log file from:\n${log.transports.file.getFile().path}`);
-    app.quit();
-  });
-  return child;
-}
-
-async function waitUntilReady(url: string): Promise<void> {
-  const end = Date.now() + 120_000;
-  while (Date.now() < end) {
-    try {
-      if ((await fetch(`${url}/api/health`)).ok) return;
-    } catch { /* Not listening yet. */ }
-    if (quitting) return;
-    await new Promise(done => setTimeout(done, 400));
+  const startup = new AbortController();
+  const timeout = new AbortController();
+  const timer = setTimeout(() => timeout.abort(new Error('Debrief did not start within two minutes.')), 120_000);
+  const deadline = AbortSignal.any([startup.signal, timeout.signal]);
+  let ready = false;
+  try {
+    child.once('exit', (code, signal) => {
+      server = null;
+      startup.abort(new Error(`The Debrief server stopped (${signal ?? `code ${code}`}).`));
+      if (ready && !quitting) {
+        log.error(startup.signal.reason);
+        dialog.showErrorBox('Debrief stopped', `Open Debrief again. If it keeps happening, send the log file from:\n${log.transports.file.getFile().path}`);
+        app.quit();
+      }
+    });
+    const url = await new Promise<string>((resolve, reject) => {
+      child.once('error', reject);
+      deadline.addEventListener('abort', () => reject(deadline.reason), { once: true });
+      stdout.on('line', line => {
+        const match = /^DEBRIEF_PORT=(\d{1,5})$/.exec(line);
+        const port = Number(match?.[1]);
+        if (port > 0 && port <= 65535) resolve(`http://127.0.0.1:${port}`);
+      });
+    });
+    while (!quitting) {
+      deadline.throwIfAborted();
+      try {
+        const response = await fetch(`${url}/api/health`, { redirect: 'error', signal: AbortSignal.any([deadline, AbortSignal.timeout(1_000)]) });
+        if (response.ok && (await response.json()).status === 'ok' && !deadline.aborted) {
+          ready = true;
+          return url;
+        }
+      } catch { /* The server is still starting. */ }
+      await delay(300, undefined, { signal: deadline }).catch(() => deadline.throwIfAborted());
+    }
+    return url;
+  } finally {
+    clearTimeout(timer);
   }
-  throw new Error('Debrief did not start within two minutes.');
 }
 
 const STARTING = `data:text/html;charset=utf-8,${encodeURIComponent(`<!doctype html><meta name="color-scheme" content="light dark">
@@ -116,20 +121,32 @@ async function open(): Promise<void> {
   });
   window.once('ready-to-show', () => window?.show());
   window.on('closed', () => { window = null; });
-  // Links meant for a new tab, such as provider pages and downloads, open in the browser.
+  let appOrigin: string | undefined;
+  function external(url: URL) {
+    void shell.openExternal(url.href).catch(error => log.warn('Could not open a browser link', error));
+  }
+  // Provider sign-in uses the system browser, so the desktop window stays on the local app.
+  window.webContents.on('will-navigate', event => {
+    const url = new URL(event.url);
+    if (url.origin === appOrigin) return;
+    event.preventDefault();
+    if ((url.origin === 'https://auth.openai.com' && url.pathname === '/api/accounts/authorize') ||
+        (url.origin === 'https://openrouter.ai' && url.pathname === '/auth')) external(url);
+  });
+  window.webContents.on('will-redirect', event => {
+    if (new URL(event.url).origin !== appOrigin) event.preventDefault();
+  });
   window.webContents.setWindowOpenHandler(({ url }) => {
-    if (/^https?:\/\//.test(url)) void shell.openExternal(url);
+    const target = new URL(url);
+    if (target.protocol === 'https:') external(target);
     return { action: 'deny' };
   });
   // The app asks for nothing a desktop window needs to grant.
   window.webContents.session.setPermissionRequestHandler((_contents, permission, grant) => grant(permission === 'clipboard-sanitized-write'));
   await window.loadURL(STARTING);
-  const port = await freePort();
-  // The window can be closed while Debrief is still starting.
   if (quitting) return;
-  const url = `http://127.0.0.1:${port}`;
-  server = startServer(port);
-  await waitUntilReady(url);
+  const url = await startServer();
+  appOrigin = new URL(url).origin;
   await window?.loadURL(url);
 }
 
@@ -145,7 +162,7 @@ function checkForUpdates(): void {
   autoUpdater.once('update-available', async info => {
     const choice = await dialog.showMessageBox({
       type: 'info', buttons: ['Download', 'Later'], defaultId: 0,
-      message: `Debrief ${info.version} is available.`, detail: 'Download it, replace Debrief in your Applications folder, then run this in Terminal:\n\nxattr -dr com.apple.quarantine /Applications/Debrief.app',
+      message: `Debrief ${info.version} is available.`, detail: 'Follow the installation steps on the release page.',
     });
     if (choice.response === 0) void shell.openExternal(RELEASES);
   });

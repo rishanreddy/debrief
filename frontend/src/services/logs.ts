@@ -43,19 +43,12 @@ export const logsApi = {
   },
   sample: () => request('/sample', logImportSchema, { method: 'POST' }),
   cancel: (id: string) => request(`/${id}/cancel`, logImportSchema, { method: 'POST' }),
+  retry: (id: string) => request(`/${id}/retry`, logImportSchema, { method: 'POST' }),
   async remove(id: string): Promise<void> {
     const response = await send(`/${id}`, { method: 'DELETE' });
     if (!response.ok) {
       const error = errorSchema.safeParse(await body(response));
       throw new Error(error.success ? error.data.detail : 'The saved copy could not be removed. Try again.');
-    }
-  },
-  /** Delete a log's results, notes, and saved AI replies, keeping the log, so it can be reviewed again. */
-  async clearResults(id: string): Promise<void> {
-    const response = await send(`/${id}/reports`, { method: 'DELETE' });
-    if (!response.ok) {
-      const error = errorSchema.safeParse(await body(response));
-      throw new Error(error.success ? error.data.detail : 'The results could not be deleted. Try again.');
     }
   },
   signals: (id: string, search: string, offset: number, signal: AbortSignal) => request(

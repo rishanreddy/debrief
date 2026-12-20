@@ -2,8 +2,8 @@ name: Release the desktop app
 
 # Push a tag such as v1.0.0 (matching desktop/package.json) to build installers for macOS
 # (Apple Silicon and Intel), Windows, and Linux into a draft release. A version with a
-# suffix, such as v1.0.0-beta.1, is marked Pre-release. There is no Apple Developer ID, so a Mac
-# needs the xattr command from the README on first launch.
+# suffix, such as v1.0.0-beta.1, is marked Pre-release. Stable Mac and Windows releases require
+# signing credentials. Previews and pull requests use ad-hoc signing on macOS.
 #
 # Every pull request runs the same checks and builds all four installers without publishing
 # them, so a release does not fail on something a pull request could have shown.
@@ -52,12 +52,19 @@ jobs:
           uv export --locked --no-dev --format requirements-txt --no-hashes -q > requirements.txt
           uvx pip-audit -r requirements.txt --disable-pip --no-deps
           npm audit --omit=dev --audit-level high --prefix frontend
-          npm audit --omit=dev --audit-level high --prefix desktop
+          npm audit --audit-level high --prefix desktop
       - run: uv run pytest
       - run: uv run ruff check
       - run: uv run ruff format --check
       - run: npm test --prefix frontend
       - run: npm run build --prefix frontend
+      - name: Install the browser for tagged release verification
+        if: github.ref_type == 'tag'
+        working-directory: frontend
+        run: npx --no-install playwright install --with-deps chromium
+      - name: Run browser journeys before creating the release draft
+        if: github.ref_type == 'tag'
+        run: npm run test:e2e --prefix frontend
 
   draft:
     needs: verify
@@ -78,9 +85,13 @@ jobs:
             [ "$draft" = "true" ] || { echo "Release $GITHUB_REF_NAME is already published." >&2; exit 1; }
           else
             # The README's install steps lead the notes, above the list of changes.
-            awk '/^## /{keep = ($0 == "## Install")} keep' README.md > notes.md
             flags=()
-            case "$GITHUB_REF_NAME" in *-*) flags+=(--prerelease) ;; esac
+            if [[ "$GITHUB_REF_NAME" == *-* ]]; then
+              flags+=(--prerelease)
+              awk '/^## /{keep = ($0 == "## Install")} keep' README.md > notes.md
+            else
+              awk '/^## /{keep = ($0 == "## Install")} /^### /{keep = 0} keep' README.md > notes.md
+            fi
             gh release create "$GITHUB_REF_NAME" --repo "$GITHUB_REPOSITORY" --draft \
               --title "Debrief $GITHUB_REF_NAME" --notes-file notes.md --generate-notes "${flags[@]}"
           fi
@@ -127,11 +138,43 @@ jobs:
           fi
       - name: Build the server as one executable and check it reviews a real log
         run: npm run server --prefix desktop
-      - name: Build the installer and add it to the draft release
-        if: github.ref_type == 'tag'
+      - name: Build beta or Linux installers and add them to the draft release
+        if: github.ref_type == 'tag' && (contains(github.ref_name, '-') || runner.os == 'Linux')
         env:
           GH_TOKEN: ${{ github.token }}
-        run: npm run release --prefix desktop
+        run: npm run release --prefix desktop -- -c.mac.identity=- -c.mac.hardenedRuntime=false
+      - name: Sign and notarize the stable Mac installer
+        if: github.ref_type == 'tag' && !contains(github.ref_name, '-') && runner.os == 'macOS'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          CSC_LINK: ${{ secrets.MAC_CSC_LINK }}
+          CSC_KEY_PASSWORD: ${{ secrets.MAC_CSC_KEY_PASSWORD }}
+          APPLE_ID: ${{ secrets.APPLE_ID }}
+          APPLE_APP_SPECIFIC_PASSWORD: ${{ secrets.APPLE_APP_SPECIFIC_PASSWORD }}
+          APPLE_TEAM_ID: ${{ secrets.APPLE_TEAM_ID }}
+        run: |
+          : "${CSC_LINK:?Set MAC_CSC_LINK for stable releases}"
+          : "${APPLE_ID:?Set APPLE_ID for stable releases}"
+          : "${APPLE_APP_SPECIFIC_PASSWORD:?Set APPLE_APP_SPECIFIC_PASSWORD for stable releases}"
+          : "${APPLE_TEAM_ID:?Set APPLE_TEAM_ID for stable releases}"
+          npm run release --prefix desktop -- -c.forceCodeSigning=true -c.mac.notarize=true
+          xcrun stapler validate desktop/release/mac*/Debrief.app
+      - name: Sign the stable Windows installer
+        if: github.ref_type == 'tag' && !contains(github.ref_name, '-') && runner.os == 'Windows'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          WIN_CSC_LINK: ${{ secrets.WIN_CSC_LINK }}
+          WIN_CSC_KEY_PASSWORD: ${{ secrets.WIN_CSC_KEY_PASSWORD }}
+        run: |
+          : "${WIN_CSC_LINK:?Set WIN_CSC_LINK for stable releases}"
+          npm run release --prefix desktop -- -c.forceCodeSigning=true
+      - name: Verify the Windows installer signature
+        if: github.ref_type == 'tag' && !contains(github.ref_name, '-') && runner.os == 'Windows'
+        shell: pwsh
+        run: |
+          $installer = Get-Item "desktop/release/Debrief-$($env:GITHUB_REF_NAME.Substring(1))-Setup.exe"
+          $signature = Get-AuthenticodeSignature -FilePath $installer.FullName
+          if ($signature.Status -ne 'Valid') { throw "Installer signature status is $($signature.Status)" }
       - name: Build the installer without publishing it
         if: github.ref_type != 'tag'
         working-directory: desktop
@@ -139,7 +182,7 @@ jobs:
           # electron-builder skips signing on pull requests; the tagged build signs, so this must.
           # Signing is ad hoc, with no certificate or secret to expose.
           CSC_FOR_PULL_REQUEST: 'true'
-        run: npm run build && npx --no-install electron-builder --publish never
+        run: npm run build && npx --no-install electron-builder --publish never -c.mac.identity=- -c.mac.hardenedRuntime=false
       - name: The Mac app is sealed
         if: runner.os == 'macOS'
         run: codesign --verify --deep --strict desktop/release/mac*/Debrief.app

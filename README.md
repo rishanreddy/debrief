@@ -40,7 +40,7 @@ what the log recorded, what might have caused it, what to check, and where that 
 
 ## Install
 
-Debrief is in beta. Download the installer from the [releases page](https://github.com/rishanreddy/debrief/releases).
+Download the installer for your computer from the [releases page](https://github.com/rishanreddy/debrief/releases).
 
 | Computer | File |
 | --- | --- |
@@ -49,12 +49,19 @@ Debrief is in beta. Download the installer from the [releases page](https://gith
 | Windows | `Debrief-<version>-Setup.exe` |
 | Linux | `Debrief-<version>.AppImage` |
 
-The app is not code-signed, so your computer will warn you the first time.
+On a Mac, open the disk image and drag Debrief into Applications. On Windows, open the installer.
+On Linux, mark the AppImage executable in its file properties and open it.
 
-### Mac
+Windows and Linux check for updates and can install them. On a Mac, Debrief links you to the new version.
 
-macOS will refuse to open Debrief the first time, because it has no Apple Developer ID. It may
-say Apple could not verify it, or that it is damaged. It is not damaged.
+### Beta installers
+
+Beta Mac and Windows builds can show an unsigned-app warning. Stable Mac builds require Developer ID
+signing and notarization, and stable Windows builds require Authenticode signing.
+
+#### Mac beta
+
+An ad-hoc-signed beta may show an Apple verification warning on first launch.
 
 1. Open the `.dmg` and drag Debrief into Applications.
 2. Open Terminal (press Command and Space, type `Terminal`, press Return).
@@ -76,7 +83,7 @@ file="Debrief-${tag#v}$arch.dmg"
 curl -fL -o "$file" "https://github.com/rishanreddy/debrief/releases/download/$tag/$file" && open "$file"
 ```
 
-### Windows
+#### Windows beta
 
 If SmartScreen says "Windows protected your PC", choose **More info**, then **Run anyway**.
 
@@ -91,15 +98,6 @@ curl.exe --fail --location --output $installer.name $installer.browser_download_
 & ".\$($installer.name)"
 ```
 
-### Linux
-
-```bash
-chmod +x Debrief-*.AppImage
-./Debrief-*.AppImage
-```
-
-Windows and Linux update themselves. On a Mac, Debrief tells you when a new version is out.
-
 ## Use it
 
 <img align="right" width="420" alt="The Debrief home screen with a log drop zone and saved logs." src=".github/assets/home-light.webp#gh-light-mode-only"><img align="right" width="420" alt="The Debrief home screen with a log drop zone and saved logs." src=".github/assets/home-dark.webp#gh-dark-mode-only">
@@ -110,7 +108,7 @@ Windows and Linux update themselves. On a Mac, Debrief tells you when a new vers
    only about parts whose names leave it unclear, such as which part is the roboRIO.
 3. **Check a log.** Drop in a `.dsevents` or `.wpilog` file. Each issue gets a number, and the
    same number marks the part to check on the robot.
-4. **Review again** at any time, or delete a saved log you no longer need.
+4. **Review again** at any time. Earlier results and their notes are available under **More options** → **Previous reports and analysis options**. If an import stopped, **Retry import** opens the saved copy again.
 
 <br clear="right">
 
@@ -159,6 +157,18 @@ Logs, CAD and reports stay on your computer, and AI keys are stored in the syste
 you connect an AI service, it receives the decoded log readings, part names and your optional
 robot description, but never the original files. Debrief never converts or simplifies your CAD.
 
+Quit Debrief before backing up or restoring its local data. Copy the entire Debrief folder to keep
+the database, original files, and saved reports together:
+
+| Computer | Data folder |
+| --- | --- |
+| Mac | `~/Library/Application Support/Debrief` |
+| Windows | `%APPDATA%\Debrief` |
+| Linux | `$XDG_CONFIG_HOME/Debrief`, usually `~/.config/Debrief` |
+
+To restore, keep a copy of the current folder, put the backup in its place, and reopen Debrief.
+Your system keychain is separate, so sign in to your AI provider again when moving to a new computer.
+
 ## Development
 
 You need [uv](https://docs.astral.sh/uv/) and Node.js 22.12 or later. The stack is React,
@@ -166,7 +176,7 @@ TypeScript and three.js/A-Frame for the app, FastAPI and Pydantic AI for the ser
 Electron for the desktop shell.
 
 ```sh
-uv sync && npm ci --prefix frontend
+uv sync --locked && npm ci --prefix frontend
 
 # Run: backend on :8000, frontend on :5173
 uv run uvicorn backend.app.main:app --reload --reload-dir backend
@@ -186,8 +196,22 @@ npm start --prefix desktop          # run the window against the source
 npm run package --prefix desktop    # build the installer into desktop/release/
 ```
 
-To release, set the version in `desktop/package.json` and push a matching tag, such as `v1.0.1`.
-GitHub Actions runs the tests, builds every installer, and attaches them to a draft release.
+For a release, update `pyproject.toml`, `uv.lock`, `desktop/package.json`, `desktop/package-lock.json`,
+and the generated API types together. Push a matching tag from the tested merge commit. GitHub Actions
+runs the browser journeys, exercises a real Driver Station log through the bundled server, and builds
+installers for Apple Silicon, Intel Mac, Windows, and Linux in a draft release.
+
+Stable tags require signing credentials in GitHub Actions. Configure `MAC_CSC_LINK` and
+`MAC_CSC_KEY_PASSWORD` for the Developer ID certificate, plus `APPLE_ID`,
+`APPLE_APP_SPECIFIC_PASSWORD`, and `APPLE_TEAM_ID` for notarization. Windows uses `WIN_CSC_LINK` and
+`WIN_CSC_KEY_PASSWORD`. See the [electron-builder signing guide](https://www.electron.build/v26/docs/features/code-signing/).
+
+Before publishing a stable draft, install it on each supported platform and upgrade a copy of a
+previous installation with saved logs, notes, and CAD. On a real Quest, pair by USB and Wi-Fi, open a
+saved report in VR, switch reports from the computer, and turn headset access off. Complete at least
+one live sign-in in the system browser and confirm the desktop app can review a real log after you
+return. Browser tests use simulated headsets and providers, so these checks cover the real devices
+and accounts.
 
 <br>
 

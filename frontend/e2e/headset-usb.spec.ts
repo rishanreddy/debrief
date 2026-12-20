@@ -49,6 +49,14 @@ test.afterEach(async ({ request }) => {
 
 test('one press opens a paired headset over USB, and the computer chooses what it shows', async ({ page, request, browser }) => {
   test.setTimeout(120_000);
+  // Reserve the software renderer for the Quest. The computer only sends report selections.
+  await page.addInitScript(() => {
+    const getContext = HTMLCanvasElement.prototype.getContext;
+    Object.defineProperty(HTMLCanvasElement.prototype, 'getContext', { value: function (this: HTMLCanvasElement, ...args: unknown[]) {
+      if (args[0] === 'webgl2') return null;
+      return Reflect.apply(getContext, this, args);
+    } });
+  });
   await resetModels();
   const model = await readFile(await installModel({ format: 'glb', motorName: 'Intake controller' }));
   await resetModels();

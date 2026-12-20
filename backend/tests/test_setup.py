@@ -23,8 +23,16 @@ def test_first_run_progress_survives_another_client_and_completion_can_be_reopen
     assert client.put("/api/v1/setup", json={"action": "ai"}).json()["step"] == "ai"
 
 
-def test_automatic_setup_requires_a_working_ai_and_original_cad(client, monkeypatch):
+def test_setup_with_cad_works_offline_and_enables_automatic_review_when_ai_is_ready(
+    client, monkeypatch
+):
     assert client.put("/api/v1/setup", json={"action": "finish"}).status_code == 409
+    files = export(format="glb")
+    uploaded = client.post("/api/v1/model-assets", files=files)
+    assert uploaded.status_code == 201, uploaded.text
+    basic = client.put("/api/v1/setup", json={"action": "finish"})
+    assert basic.status_code == 200 and basic.json()["mode"] == "basic"
+    assert client.get("/api/v1/setup").json() == basic.json()
     monkeypatch.setattr(
         ai_providers,
         "client",
@@ -35,10 +43,6 @@ def test_automatic_setup_requires_a_working_ai_and_original_cad(client, monkeypa
         ),
     )
     local_connection(client)
-    assert client.put("/api/v1/setup", json={"action": "finish"}).status_code == 409
-    files = export(format="glb")
-    uploaded = client.post("/api/v1/model-assets", files=files)
-    assert uploaded.status_code == 201, uploaded.text
     response = client.put("/api/v1/setup", json={"action": "finish"})
     assert response.status_code == 200 and response.json()["mode"] == "automatic"
     assert client.get(uploaded.json()["model_url"]).content == files[0][1][1]
