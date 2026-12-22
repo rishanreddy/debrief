@@ -1,6 +1,7 @@
 """Check a built Debrief server before it ships: it starts, serves the app, imports a log with
-its worker, and finishes a review with basic checks and with an AI model (a stand-in on this
-computer, so the bundled AI libraries are exercised). Uses only the standard library.
+its worker, finishes a review with basic checks and with an AI model (a stand-in on this
+computer, so the bundled AI libraries are exercised), and stops when the desktop app is gone.
+Uses only the standard library.
 
     uv run python packaging/smoke.py
 """
@@ -137,6 +138,8 @@ def main(server: Path = SERVER, dist: Path = DIST) -> None:
         (models / "component-map.json").write_bytes(
             (ROOT / "frontend/public/models/component-map.json").read_bytes()
         )
+        # Stands in for the desktop app, which the server must not outlive.
+        app = subprocess.Popen([sys.executable, "-c", "import time; time.sleep(900)"])
         process = subprocess.Popen(  # noqa: S603 - the built server under test
             [
                 str(server),
@@ -149,6 +152,8 @@ def main(server: Path = SERVER, dist: Path = DIST) -> None:
                 str(models),
                 "--frontend-dist",
                 str(dist),
+                "--parent-pid",
+                str(app.pid),
             ],
             # Nothing from this machine's PATH: the build must carry everything it needs. Windows
             # still needs its system folders to open sockets.
@@ -250,12 +255,21 @@ def main(server: Path = SERVER, dist: Path = DIST) -> None:
             coverage = ai["coverage"]
             if ai["provenance"]["model_id"] != "smoke-model" or not coverage["ai_completed_chunks"]:
                 raise SystemExit(f"Smoke test failed: the AI review did not run ({coverage})")
+            # A crashed or force-quit app must not leave the server running, holding its port.
+            app.kill()
+            app.wait(timeout=10)
+            try:
+                process.wait(timeout=30)
+            except subprocess.TimeoutExpired:
+                raise SystemExit("Smoke test failed: the server outlived the app") from None
             print(
                 f"Smoke test passed: {len(findings)} finding(s) from a real Driver Station log, "
                 "and an AI review through the bundled AI libraries."
             )
         finally:
-            stop(process)
+            app.kill()
+            if process.poll() is None:
+                stop(process)
 
 
 if __name__ == "__main__":

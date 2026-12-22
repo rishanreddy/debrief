@@ -14,6 +14,7 @@ from .services.analysis_engine import process_analysis
 from .services.analysis_storage import AnalysisStorage
 from .services.dslog_import import parse_driver_station
 from .services.log_storage import LogStorage
+from .services.processes import is_running
 from .services.wpilog_import import ImportCancelled, parse_log
 
 logger = logging.getLogger(__name__)
@@ -91,7 +92,7 @@ def main() -> None:
     signal.signal(signal.SIGINT, stop)
 
     def should_stop() -> bool:
-        return stopping or bool(args.parent_pid and os.getppid() != args.parent_pid)
+        return stopping or bool(args.parent_pid and not is_running(args.parent_pid))
 
     try:
         with FileLock(str(args.data_dir / "worker.lock"), timeout=0):
