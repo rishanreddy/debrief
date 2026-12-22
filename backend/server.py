@@ -2,7 +2,8 @@
 
 `debrief-server --port N --data-dir D --models-dir M --frontend-dist F` serves the app on
 127.0.0.1. `debrief-server worker ...` runs the log import worker; a packaged app has no
-`python -m`, so the server starts its worker through this same executable.
+`python -m`, so the server starts its worker through this same executable. With
+`--parent-pid`, the server stops when the desktop app ends, however it ends.
 """
 
 import argparse
@@ -10,7 +11,19 @@ import errno
 import multiprocessing
 import socket
 import sys
+import threading
+import time
 from pathlib import Path
+
+
+def stop_with_parent(server, parent: int) -> None:
+    """A desktop app that crashed or was force-quit cannot stop its server. Left running, it keeps
+    the port, the next start gets another address, and the window loses its saved choices."""
+    from backend.app.services.processes import is_running
+
+    while is_running(parent):
+        time.sleep(1)
+    server.should_exit = True
 
 
 def main() -> int:
@@ -27,6 +40,7 @@ def main() -> int:
     parser.add_argument("--data-dir", type=Path, required=True)
     parser.add_argument("--models-dir", type=Path, required=True)
     parser.add_argument("--frontend-dist", type=Path, required=True)
+    parser.add_argument("--parent-pid", type=int, help="With --desktop: stop when this ends")
     args = parser.parse_args()
     import uvicorn
 
@@ -55,7 +69,14 @@ def main() -> int:
                 raise
             listener.bind(("127.0.0.1", 0))
         print(f"DEBRIEF_PORT={listener.getsockname()[1]}", flush=True)
-        uvicorn.Server(uvicorn.Config(app, log_level="warning")).run(sockets=[listener])
+        # A review still streaming to a closing window must not keep the port taken.
+        config = uvicorn.Config(app, log_level="warning", timeout_graceful_shutdown=5)
+        server = uvicorn.Server(config)
+        if args.parent_pid:
+            threading.Thread(
+                target=stop_with_parent, args=(server, args.parent_pid), daemon=True
+            ).start()
+        server.run(sockets=[listener])
     return 0
 
 

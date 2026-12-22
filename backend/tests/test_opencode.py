@@ -3,11 +3,14 @@
 import json
 import os
 import sys
+import time
 from pathlib import Path
 
 import httpx
 import pytest
+from fastapi.testclient import TestClient
 
+from backend.app.main import create_app
 from backend.app.services import opencode_runtime
 from backend.tests.test_analysis import analyze, imported, proposal
 from backend.tests.test_analysis import client as analysis_client
@@ -31,6 +34,18 @@ def opencode(tmp_path, monkeypatch):
 
     yield requests
     opencode_runtime.runtime.close()
+
+
+def test_quitting_debrief_stops_the_opencode_server_it_started(opencode):
+    app = create_app()
+    with TestClient(app, base_url="http://127.0.0.1", client=("127.0.0.1", 1)) as running:
+        assert running.get("/api/v1/ai/opencode").json()["installed"]
+        server = opencode_runtime.runtime.server
+        assert server is not None and server.running
+    deadline = time.monotonic() + 10
+    while server.running and time.monotonic() < deadline:
+        time.sleep(0.05)
+    assert not server.running
 
 
 def test_setup_says_when_opencode_is_not_installed(client):

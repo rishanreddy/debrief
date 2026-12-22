@@ -10,6 +10,7 @@ export function HeadsetHome({ needs, pending = false }: { needs: string | null; 
   const headset = useQuery({ queryKey: ['headset'], queryFn: ({ signal }) => headsetApi.status(signal) });
   // Access that is already on stays reachable, so it can always be turned off again.
   const locked = !headset.data?.enabled && (pending || needs !== null);
+  const needsRobot = needs === 'Add your robot model first';
   return <main id="main-content" tabIndex={-1} className="workspace vr-home">
     <div className="workspace-heading"><div className="workspace-title">
       <h1>Headset workspace</h1>
@@ -20,8 +21,8 @@ export function HeadsetHome({ needs, pending = false }: { needs: string | null; 
         <Lock aria-hidden="true" />
         <h2 id="vr-locked-title">Not ready for VR yet</h2>
         <p>{needs}. The headset shows your checked logs on your robot model, so both come first.</p>
-        <Button asChild><Link to={needs === 'Add your robot model first' ? '/?setup=1' : '/?view=logs'}>
-          {needs === 'Add your robot model first' ? 'Add your robot model' : 'Check a log'}<ArrowRight data-icon="inline-end" /></Link></Button>
+        <Button asChild><Link to={needsRobot ? '/?view=settings&section=robot' : '/?view=logs'}>
+          {needsRobot ? 'Add your robot model' : 'Check a log'}<ArrowRight data-icon="inline-end" /></Link></Button>
       </section>)
       : <div className="vr-home-layout">
         <section className="vr-home-connect" aria-labelledby="connect-headset-title">
@@ -30,7 +31,7 @@ export function HeadsetHome({ needs, pending = false }: { needs: string | null; 
         </section>
         <section className="vr-home-prepare" aria-labelledby="prepare-vr-title">
           <h2 id="prepare-vr-title">Prepare a report</h2>
-          <p>Add your original robot CAD and a log on this computer. Debrief checks the log and saves the findings for your headset.</p>
+          <p>Every log you check on this computer is saved for your headset, with its findings on your robot.</p>
           <Button variant="outline" asChild><Link to="/?view=logs">Choose a robot log<ArrowRight data-icon="inline-end" /></Link></Button>
           <p className="log-hint">In the headset, choose a saved report and select Enter VR. You can also send a report from its page on this computer. Use the controllers to browse reports, inspect parts, and read the evidence.</p>
           <Button variant="ghost" asChild><Link to="/headset">Preview on this computer<ArrowRight data-icon="inline-end" /></Link></Button>

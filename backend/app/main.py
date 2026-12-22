@@ -175,6 +175,8 @@ def create_app(
             yield
         finally:
             app.state.headset.stop()
+            # Quitting sends SIGTERM, which ends the process before `atexit` could stop OpenCode.
+            opencode_runtime.runtime.close()
             logging.getLogger("debrief").removeHandler(log_file)
             log_file.close()
             if worker is not None and worker.poll() is None:

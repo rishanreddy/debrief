@@ -35,6 +35,9 @@
 .setup-line[data-state='saved'] svg, .setup-line svg:is(.lucide-check) { color: var(--success); }
 .cad-status, .ai-prompt { display: flex; flex-direction: column; align-items: flex-start; gap: 12px; min-width: 0; }
 .ai-prompt > p:not(.log-hint) { max-width: 70ch; font-size: 0.9375rem; line-height: 1.6; }
+/* The offer is one sentence and one button, so the findings and robot stay in view. */
+.review-status .ai-prompt[data-state='needs_connection'] { flex-direction: row; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px 20px; }
+.review-status .ai-prompt[data-state='needs_connection'] > p { flex: 1 1 24rem; }
 
 /* Saved logs: one ruled list. Each row opens its log; the bin deletes it after a confirmation. */
 .log-history { display: flex; flex-direction: column; gap: 8px; }
@@ -73,6 +76,7 @@
 .setup-stage > p { max-width: 62ch; margin: 0 0 24px; color: var(--muted-foreground); }
 .setup-stage .ai-prompt, .setup-stage .cad-status { margin-block: 20px; }
 .setup-stage > .log-actions { margin-block-start: 24px; justify-content: space-between; }
+.setup-stage > .setup-next { justify-content: flex-start; }
 .setup-autonomy { margin-block: 20px !important; font-size: 0.9375rem; }
 .setup-footer { display: flex; align-items: center; justify-content: space-between; gap: 16px; padding-inline: 4px; }
 .setup-footer p { font-size: 0.875rem; color: var(--muted-foreground); }

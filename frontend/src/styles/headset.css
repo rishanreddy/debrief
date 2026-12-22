@@ -18,7 +18,7 @@
 .vr-computer-option { display: flex; gap: 10px; align-items: center; margin-top: 28px; color: var(--muted-foreground); }
 .vr-computer-option svg { width: 18px; height: 18px; }
 .vr-computer-option a { color: var(--foreground); text-decoration: underline; text-underline-offset: 3px; }
-.headset-steps { display: grid; gap: 14px; margin: 0; padding-inline-start: 22px; font-size: 0.9375rem; line-height: 1.6; }
+.headset-steps { display: grid; gap: 14px; margin: 0; padding-inline-start: 22px; list-style: decimal; font-size: 0.9375rem; line-height: 1.6; }
 .headset-steps code { display: block; margin-block: 6px; padding: 8px 10px; border: 1px solid var(--border); border-radius: var(--radius-control); background: var(--muted); font-size: 1rem; overflow-wrap: anywhere; user-select: all; }
 .headset-address-actions { display: flex; flex-wrap: wrap; gap: 8px; }
 .headset-address-actions [data-slot='button'] { min-height: 44px; }

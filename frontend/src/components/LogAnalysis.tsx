@@ -176,9 +176,9 @@ export function LogAnalysis({ sessionId, intake, sampleData = false, children }:
         <Textarea id="robot-description" rows={2} maxLength={2000} value={description} onChange={event => setDescription(event.target.value)} placeholder="For example: the intake controller is CAN 12, and the intake is the front roller assembly." />
         <FieldDescription>Optional. Subsystem names or device IDs your team knows help AI place problems. It is used the next time AI reviews a log. Do not include passwords or API keys.</FieldDescription></Field></FieldGroup>
       <div className="log-actions">
-        <Button variant="outline" disabled={!canRun} onClick={() => run.mutate(crypto.randomUUID())}>Review again with AI</Button>
+        {connection && modelId && <Button variant="outline" disabled={!canRun} onClick={() => run.mutate(crypto.randomUUID())}>Review again with AI</Button>}
         <Button variant="outline" disabled={basic.isPending || Boolean(pending) || !revisions.data || !jobs.data} onClick={() => basic.mutate()}>Run basic checks only</Button>
-        <Button variant="ghost" onClick={setup.open}>Change AI</Button>
+        {connection && <Button variant="ghost" onClick={setup.open}>Change AI</Button>}
       </div>
       <p className="log-hint">Basic checks run automatically when a log opens. AI uses up to four requests per review, within ninety seconds (two minutes for a model on this computer). A report says how much of a large log AI looked at, and reviewing again reuses completed sections.</p>
   </OptionSection>;

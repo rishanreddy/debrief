@@ -3,7 +3,7 @@
  * app in a window, and stops the server when the window closes. Logs, CAD, and settings live in
  * the system's app-data folder; nothing leaves the computer unless the team connects an AI.
  */
-import { app, BrowserWindow, dialog, shell } from 'electron';
+import { app, BrowserWindow, dialog, ipcMain, Menu, nativeTheme, shell } from 'electron';
 import { spawn, spawnSync, type ChildProcess } from 'node:child_process';
 import { copyFileSync, existsSync, mkdirSync } from 'node:fs';
 import { homedir } from 'node:os';
@@ -12,6 +12,9 @@ import { createInterface } from 'node:readline';
 import { setTimeout as delay } from 'node:timers/promises';
 import log from 'electron-log/main';
 import { autoUpdater } from 'electron-updater';
+import { addTextMenu, applicationMenu } from './menu';
+import { isTheme, placement, readPreferences, savePreferences } from './preferences';
+import { SPLASH_URL } from './splash';
 
 const RELEASES = 'https://github.com/rishanreddy/debrief/releases';
 // The browser keeps settings per address, so the server should be on the same port every time.
@@ -20,10 +23,35 @@ const PREFERRED_PORT = 47813;
 const repository = resolve(__dirname, '..', '..');
 let server: ChildProcess | null = null;
 let window: BrowserWindow | null = null;
+// Set once the server is up; the only address the window may show or take requests from.
+let appOrigin: string | undefined;
 let quitting = false;
 
 log.initialize();
 log.transports.file.level = 'info';
+log.errorHandler.startCatching();
+
+function showLog(): void {
+  shell.showItemInFolder(log.transports.file.getFile().path);
+}
+
+function openExternal(url: string): void {
+  void shell.openExternal(url).catch(error => log.warn('Could not open a browser link', error));
+}
+
+/** A failure the person can act on: start again, or look at what happened first. */
+async function fail(message: string, detail: string): Promise<void> {
+  let choice: number;
+  do {
+    ({ response: choice } = await dialog.showMessageBox({
+      type: 'error', message, detail, buttons: ['Restart Debrief', 'Show Log File', 'Quit'], defaultId: 0, cancelId: 2, noLink: true,
+    }));
+    if (choice === 1) showLog();
+  } while (choice === 1);
+  // An AppImage runs from a temporary mount, so it restarts from the image itself.
+  if (choice === 0) app.relaunch(process.env.APPIMAGE ? { execPath: process.env.APPIMAGE } : undefined);
+  app.quit();
+}
 
 function resource(...parts: string[]): string {
   return app.isPackaged ? join(process.resourcesPath, ...parts) : join(repository, ...parts);
@@ -55,7 +83,9 @@ function folders(): { data: string; models: string } {
 async function startServer(): Promise<string> {
   const { data, models } = folders();
   const frontend = app.isPackaged ? resource('frontend') : resource('frontend', 'dist');
-  const options = ['--port', String(PREFERRED_PORT), '--desktop', '--data-dir', data, '--models-dir', models, '--frontend-dist', frontend];
+  const options = ['--port', String(PREFERRED_PORT), '--desktop', '--data-dir', data, '--models-dir', models, '--frontend-dist', frontend,
+    // The server stops by itself if this app ends without stopping it.
+    '--parent-pid', String(process.pid)];
   const executable = app.isPackaged
     ? resource('server', process.platform === 'win32' ? 'debrief-server.exe' : 'debrief-server')
     : 'uv';
@@ -81,8 +111,7 @@ async function startServer(): Promise<string> {
       startup.abort(new Error(`The Debrief server stopped (${signal ?? `code ${code}`}).`));
       if (ready && !quitting) {
         log.error(startup.signal.reason);
-        dialog.showErrorBox('Debrief stopped', `Open Debrief again. If it keeps happening, send the log file from:\n${log.transports.file.getFile().path}`);
-        app.quit();
+        void fail('Debrief stopped unexpectedly', 'Your saved logs and robot are safe. Restart Debrief to carry on.');
       }
     });
     const url = await new Promise<string>((resolve, reject) => {
@@ -111,39 +140,66 @@ async function startServer(): Promise<string> {
   }
 }
 
-const STARTING = `data:text/html;charset=utf-8,${encodeURIComponent(`<!doctype html><meta name="color-scheme" content="light dark">
-<title>Debrief</title><body style="margin:0;display:grid;place-items:center;height:100vh;font:16px system-ui;background:Canvas;color:GrayText">Starting Debrief…</body>`)}`;
+function background(): string {
+  return nativeTheme.shouldUseDarkColors ? '#0b0b0c' : '#f7f7f8';
+}
 
-async function open(): Promise<void> {
-  window = new BrowserWindow({
-    width: 1440, height: 960, minWidth: 900, minHeight: 640, title: 'Debrief', show: false,
-    webPreferences: { contextIsolation: true, sandbox: true, nodeIntegration: false },
+/** Creates the window where it was last time, in the chosen theme, and guards where it can go. */
+function createWindow(): BrowserWindow {
+  const saved = readPreferences();
+  nativeTheme.themeSource = saved.theme ?? 'system';
+  const created = new BrowserWindow({
+    ...placement(saved.bounds), minWidth: 900, minHeight: 640, title: 'Debrief', show: false,
+    backgroundColor: background(), autoHideMenuBar: true,
+    webPreferences: { preload: join(__dirname, 'preload.js'), contextIsolation: true, sandbox: true, nodeIntegration: false },
   });
-  window.once('ready-to-show', () => window?.show());
-  window.on('closed', () => { window = null; });
-  let appOrigin: string | undefined;
-  function external(url: URL) {
-    void shell.openExternal(url.href).catch(error => log.warn('Could not open a browser link', error));
-  }
+  let shown = false;
+  created.once('ready-to-show', () => {
+    if (saved.maximized) created.maximize();
+    created.show();
+    shown = true;
+  });
+  // Closed before it appeared, the window has no place of its own to remember.
+  created.on('close', () => { if (shown) savePreferences({ bounds: created.getNormalBounds(), maximized: created.isMaximized() }); });
+  created.on('closed', () => { window = null; });
+  nativeTheme.on('updated', () => window?.setBackgroundColor(background()));
+
+  const contents = created.webContents;
+  addTextMenu(contents);
   // Provider sign-in uses the system browser, so the desktop window stays on the local app.
-  window.webContents.on('will-navigate', event => {
+  contents.on('will-navigate', event => {
     const url = new URL(event.url);
     if (url.origin === appOrigin) return;
     event.preventDefault();
     if ((url.origin === 'https://auth.openai.com' && url.pathname === '/api/accounts/authorize') ||
-        (url.origin === 'https://openrouter.ai' && url.pathname === '/auth')) external(url);
+        (url.origin === 'https://openrouter.ai' && url.pathname === '/auth')) openExternal(url.href);
   });
-  window.webContents.on('will-redirect', event => {
+  contents.on('will-redirect', event => {
     if (new URL(event.url).origin !== appOrigin) event.preventDefault();
   });
-  window.webContents.setWindowOpenHandler(({ url }) => {
-    const target = new URL(url);
-    if (target.protocol === 'https:') external(target);
+  contents.setWindowOpenHandler(({ url }) => {
+    if (new URL(url).protocol === 'https:') openExternal(url);
     return { action: 'deny' };
   });
   // The app asks for nothing a desktop window needs to grant.
-  window.webContents.session.setPermissionRequestHandler((_contents, permission, grant) => grant(permission === 'clipboard-sanitized-write'));
-  await window.loadURL(STARTING);
+  contents.session.setPermissionRequestHandler((_contents, permission, grant) => grant(permission === 'clipboard-sanitized-write'));
+  // Errors the page reports go to the log file a team can send.
+  contents.on('console-message', ({ level, message }) => { if (level === 'error') log.error(`[window] ${message}`); });
+  let crashedAt = 0;
+  contents.on('render-process-gone', (_event, { reason }) => {
+    if (quitting || reason === 'clean-exit') return;
+    log.error(`The window stopped (${reason}).`);
+    // Reload once. A window that stops again straight away needs a person.
+    if (Date.now() - crashedAt > 60_000) contents.reload();
+    else void fail('This window keeps stopping', 'Your saved logs and robot are safe. Restart Debrief to carry on.');
+    crashedAt = Date.now();
+  });
+  return created;
+}
+
+async function open(): Promise<void> {
+  window = createWindow();
+  await window.loadURL(SPLASH_URL);
   if (quitting) return;
   const url = await startServer();
   appOrigin = new URL(url).origin;
@@ -164,7 +220,7 @@ function checkForUpdates(): void {
       type: 'info', buttons: ['Download', 'Later'], defaultId: 0,
       message: `Debrief ${info.version} is available.`, detail: 'Follow the installation steps on the release page.',
     });
-    if (choice.response === 0) void shell.openExternal(RELEASES);
+    if (choice.response === 0) openExternal(RELEASES);
   });
   void autoUpdater.checkForUpdates().catch(error => log.warn('Update check failed', error));
 }
@@ -180,6 +236,8 @@ function stopServer(): void {
 if (!app.requestSingleInstanceLock()) {
   app.quit();
 } else {
+  // Windows groups the window and its update notice under this id.
+  app.setAppUserModelId('org.frc.debrief');
   app.on('second-instance', () => {
     if (!window) return;
     if (window.isMinimized()) window.restore();
@@ -187,7 +245,15 @@ if (!app.requestSingleInstanceLock()) {
   });
   app.on('before-quit', () => { quitting = true; stopServer(); });
   app.on('window-all-closed', () => app.quit());
+  // The app's theme switch also sets the window's. Only the app's own page may.
+  ipcMain.on('debrief:theme', (event, theme: unknown) => {
+    const page = event.senderFrame?.url;
+    if (event.sender !== window?.webContents || !page || new URL(page).origin !== appOrigin || !isTheme(theme)) return;
+    nativeTheme.themeSource = theme;
+    savePreferences({ theme });
+  });
   app.whenReady().then(async () => {
+    Menu.setApplicationMenu(applicationMenu({ showLog, showReleases: () => openExternal(RELEASES) }));
     try {
       await open();
       checkForUpdates();
@@ -195,10 +261,8 @@ if (!app.requestSingleInstanceLock()) {
       log.error(error);
       // Closing the window during startup is not a failure.
       if (quitting) return;
-      dialog.showErrorBox('Debrief could not start', `${error instanceof Error ? error.message : String(error)}\n\nLog file: ${log.transports.file.getFile().path}`);
-      quitting = true;
       stopServer();
-      app.quit();
+      await fail('Debrief could not start', error instanceof Error ? error.message : String(error));
     }
   });
 }

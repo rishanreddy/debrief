@@ -24,10 +24,10 @@ export function useDiagnostics(enabled = true) {
       setReport(previous => previous?.id === nextReport.id ? previous : nextReport);
       setScenarios(previous => JSON.stringify(previous) === JSON.stringify(available) ? previous : available);
       setConnection('connected'); setError(null);
-    } catch (failure) {
+    } catch {
       if (mounted.current && current === generation.current) {
         setConnection('disconnected');
-        setError(failure instanceof Error ? failure.message : 'Could not reach the diagnostic server.');
+        setError('Debrief is not responding.');
       }
     } finally {
       polling.current = false;
@@ -57,10 +57,10 @@ export function useDiagnostics(enabled = true) {
       if (!mounted.current || current !== generation.current) return null;
       setReport(nextReport); setConnection('connected');
       return nextReport;
-    } catch (failure) {
+    } catch {
       if (mounted.current && current === generation.current) {
         setConnection('disconnected');
-        setError(failure instanceof Error ? failure.message : 'The demonstration could not be activated.');
+        setError('The demo problem could not be shown.');
       }
       return null;
     } finally {

@@ -308,7 +308,7 @@ export class RobotSceneController {
     this.configuredMap = null;
     this.map = null;
     this.releaseModel();
-    this.callbacks.onModelState({ kind: 'loading', message: 'Opening this report\'s original robot model...' });
+    this.callbacks.onModelState({ kind: 'loading', message: 'Opening your robot model...' });
     void this.initialize();
   }
 

@@ -30,11 +30,6 @@
 .log-source-dialog .log-file-details > summary::after { margin-inline-start: 2px; }
 .log-source-dialog pre { white-space: pre-wrap; overflow-wrap: anywhere; }
 
-.help-content { display: flex; flex-direction: column; gap: 4px; padding-block-start: 8px; }
-.help-content h3 { margin-block-start: 10px; font-size: 1.0625rem; color: var(--foreground); }
-.help-content p { font-size: 0.9375rem; line-height: 1.65; color: var(--muted-foreground); }
-.help-content code { overflow-wrap: anywhere; }
-
 .form-select {
   width: 100%; min-height: 44px; padding: 8px 12px; border: 1px solid var(--input); border-radius: var(--radius-control);
   background: var(--card); color: var(--foreground); font: inherit; font-size: 0.9375rem;

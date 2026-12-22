@@ -4,14 +4,21 @@
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
     <meta name="color-scheme" content="light dark" />
-    <meta name="theme-color" content="#0c1e33" />
+    <meta name="theme-color" content="#f7f7f8" media="(prefers-color-scheme: light)" />
+    <meta name="theme-color" content="#0b0b0c" media="(prefers-color-scheme: dark)" />
     <script src="/theme.js"></script>
     <meta name="description" content="Upload an FRC robot log and original CAD. Review possible issues, their log evidence, and highlighted locations on your robot." />
     <title>Debrief | Robot diagnostics</title>
     <link rel="icon" href="/favicon.svg" type="image/svg+xml" />
   </head>
   <body>
-    <div id="root"></div>
+    <div id="root">
+      <div class="boot" role="status">
+        <span class="boot-mark"><img src="/favicon.svg" alt="" width="64" height="64" /></span>
+        <p class="boot-name">Debrief</p>
+        <p class="boot-status">Starting…</p>
+      </div>
+    </div>
     <script type="module" src="/src/main.tsx"></script>
   </body>
 </html>

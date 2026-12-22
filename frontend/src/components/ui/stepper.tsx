@@ -7,13 +7,14 @@ export interface StepItem {
 }
 
 /**
- * A numbered path through a task. Steps before the current one are done. A step a person
- * may return to is a button; one that is not ready yet is plain text.
+ * A numbered path through a task. Steps before the current one are done unless the caller says
+ * otherwise. A step a person may return to is a button; one that is not ready yet is plain text.
  */
 function Stepper<T extends string>({
   steps,
   current,
   label = "Steps",
+  done,
   selectable = [],
   onSelect,
   className,
@@ -21,6 +22,8 @@ function Stepper<T extends string>({
   steps: readonly (StepItem & { id: T })[]
   current: T
   label?: string
+  /** The steps actually completed. Without it, every step before the current one counts. */
+  done?: readonly T[]
   selectable?: readonly T[]
   onSelect?: (id: T) => void
   className?: string
@@ -30,7 +33,8 @@ function Stepper<T extends string>({
     <nav data-slot="stepper" aria-label={label} className={cn("w-full", className)}>
       <ol className="flex items-center gap-2">
         {steps.map((step, index) => {
-          const state = index < position ? "done" : index === position ? "current" : "upcoming"
+          const state = index === position ? "current"
+            : index < position && (!done || done.includes(step.id)) ? "done" : "upcoming"
           const content = (
             <>
               <span

@@ -1,5 +1,6 @@
 import { useEffect } from 'react';
 import { Dashboard } from './components/Dashboard';
+import { ErrorBoundary } from './components/ErrorBoundary';
 import { HeadsetPage } from './components/HeadsetPage';
 import { preloadRobotViewer } from './components/LazyRobotViewer';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
@@ -33,7 +34,7 @@ export default function App() {
     window.addEventListener('focus', refreshAI);
     return () => window.removeEventListener('focus', refreshAI);
   }, []);
-  return <QueryClientProvider client={queryClient}><BrowserRouter>
+  return <ErrorBoundary><QueryClientProvider client={queryClient}><BrowserRouter>
     <Routes><Route path="/headset" element={<HeadsetPage />} /><Route path="*" element={<Dashboard />} /></Routes>
-  </BrowserRouter></QueryClientProvider>;
+  </BrowserRouter></QueryClientProvider></ErrorBoundary>;
 }

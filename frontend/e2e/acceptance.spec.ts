@@ -285,21 +285,21 @@ test('backend outages mark desktop and VR reports stale and normal polling recov
   await page.getByRole('button', { name: 'Motor disconnect', exact: true }).click();
   await expect(page.getByRole('heading', { name: 'Critical fault detected' })).toBeVisible();
   await page.route('**/api/**', route => route.abort('connectionrefused'));
-  await expect(page.getByText('Backend offline', { exact: true })).toBeVisible({ timeout: 15_000 });
+  const offline = page.getByRole('alert').filter({ hasText: 'Debrief is not responding.' });
+  await expect(offline).toBeVisible({ timeout: 15_000 });
   await expect(page.getByRole('status').filter({ hasText: 'last received demo report' })).toBeVisible();
   await expect.poll(() => sceneText(page)).toContain('Any displayed report is stale');
   await page.unroute('**/api/**');
-  await expect(page.getByText('Backend connected', { exact: true })).toBeVisible({ timeout: 15_000 });
+  await expect(offline).toHaveCount(0, { timeout: 15_000 });
   await expect(page.getByRole('heading', { name: 'Critical fault detected' })).toBeVisible();
   await expect.poll(() => sceneText(page)).not.toContain('Any displayed report is stale');
 });
 
-test('a narrow browser keeps connection status and model controls usable', async ({ page }) => {
+test('a narrow browser keeps practice mode and model controls usable', async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 844 });
   await page.goto('/?view=logs');
   await ready(page, 'placeholder');
-  await expect(page.getByText('Simulation mode', { exact: true })).toBeVisible();
-  await expect(page.getByText('Backend connected', { exact: true })).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'Practice mode', exact: true })).toBeVisible();
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
   await page.getByRole('button', { name: 'Motor disconnect', exact: true }).click();
   await expect(page.getByRole('heading', { name: 'Critical fault detected' })).toBeVisible();

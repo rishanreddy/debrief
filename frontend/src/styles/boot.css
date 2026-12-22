@@ -1,0 +1,20 @@
+/* The first screen: index.html shows it before the app loads, and the app while it opens. The desktop
+   window's starting screen (desktop/src/splash.ts) is drawn the same way, so opening reads as one step. */
+.boot {
+  min-height: 100dvh; display: flex; flex-direction: column; align-items: center; justify-content: center;
+  gap: 4px; padding: 24px; text-align: center; font-family: system-ui, sans-serif;
+}
+/* On a dark ground the mark's black tile needs an edge, as the sidebar's mark has. */
+.boot-mark { position: relative; display: block; width: 64px; height: 64px; margin-block-end: 12px; border-radius: 15px; box-shadow: 0 0 0 1px light-dark(transparent, rgb(244 244 245 / 0.14)); }
+.boot-mark img { display: block; }
+/* A ring around the finding balloon says the app is still working. */
+.boot-mark::after {
+  content: ''; position: absolute; left: 40.5px; top: 8.5px; width: 17px; height: 17px; box-sizing: border-box;
+  border: 2px solid var(--primary); border-radius: 50%; opacity: 0; animation: boot-ping 1.6s var(--ease-expo) 600ms infinite;
+}
+.boot-name { font-size: 1.125rem; font-weight: 600; }
+.boot-status { font-size: 0.875rem; color: var(--muted-foreground); }
+@keyframes boot-ping {
+  from { opacity: 0.8; transform: scale(1); }
+  70%, to { opacity: 0; transform: scale(2.2); }
+}

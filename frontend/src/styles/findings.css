@@ -59,7 +59,7 @@
 .real-finding-detail ol > li::before {
   content: counter(check) '.'; font-size: 1rem; color: var(--muted-foreground);
 }
-.real-finding-detail ul { margin: 0; padding-inline-start: 20px; color: var(--muted-foreground); }
+.real-finding-detail ul { margin: 0; padding-inline-start: 20px; list-style: disc; color: var(--muted-foreground); }
 .real-finding-detail ul li + li { margin-block-start: 6px; }
 .real-finding-detail p + p { margin-block-start: 6px; }
 .location-candidate { display: flex; flex-direction: column; gap: 8px; }
@@ -71,7 +71,7 @@
 .finding-more > summary::after { margin-inline-start: 2px; }
 .finding-more[open] > summary { color: var(--foreground); }
 .finding-more-body { display: flex; flex-direction: column; gap: 24px; padding-block: 8px 8px; }
-.finding-more-body ul { margin: 0; padding-inline-start: 20px; color: var(--muted-foreground); }
+.finding-more-body ul { margin: 0; padding-inline-start: 20px; list-style: disc; color: var(--muted-foreground); }
 .finding-more-body h4 { margin-block-end: 8px; }
 .finding-more-body details > summary { justify-content: flex-start; gap: 8px; min-height: 40px; font-weight: 500; }
 .finding-more-body details > summary::after { margin-inline-start: 2px; }
@@ -85,8 +85,7 @@
 .report-view > .log-file-details { border-block-start: 1px solid var(--border); padding-block: 4px; font-size: 0.9375rem; color: var(--muted-foreground); }
 .report-view > .log-file-details > summary { min-height: 48px; color: var(--foreground); font-weight: 600; }
 .report-view > .log-file-details > :not(summary) { margin-block-end: 14px; }
-.report-view > .log-file-details ul { margin: 8px 0 0; padding-inline-start: 20px; }
-.real-report-panel { padding: 20px; }
+.report-view > .log-file-details ul { margin: 8px 0 0; padding-inline-start: 20px; list-style: disc; }
 
 
 @media (max-width: 620px) {

@@ -62,6 +62,24 @@ test('appearance follows the computer, can be chosen, and a chosen theme survive
   }
 });
 
+test('the desktop window is told the chosen theme, on each start and when it changes', async ({ page }) => {
+  // Stands in for the desktop app's preload script.
+  await page.addInitScript(() => {
+    const told: string[] = [];
+    Object.assign(window, { told, debriefDesktop: { setTheme: (theme: string) => told.push(theme) } });
+  });
+  const told = () => page.evaluate(() => (window as unknown as { told: string[] }).told);
+  await page.goto('/?view=logs');
+  expect(await told()).toEqual(['system']);
+  await setDarkMode(page, true);
+  await expect.poll(told).toContain('dark');
+  await page.reload();
+  expect(await told()).toEqual(['dark']);
+  await openSettings(page, 'Appearance');
+  await page.getByRole('button', { name: 'Match my computer instead', exact: true }).click();
+  await expect.poll(async () => (await told()).at(-1)).toBe('system');
+});
+
 test('the dark theme passes the same accessibility scans as the light one', async ({ page }) => {
   await page.emulateMedia({ colorScheme: 'dark' });
   await page.goto('/?view=logs');
