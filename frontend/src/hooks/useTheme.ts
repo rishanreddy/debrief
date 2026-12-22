@@ -1,6 +1,13 @@
 import { useCallback, useEffect, useState } from 'react';
 
 export type ThemeChoice = 'system' | 'light' | 'dark';
+
+declare global {
+  interface Window {
+    /** Present only in the desktop app (desktop/src/preload.ts). */
+    debriefDesktop?: { setTheme: (theme: ThemeChoice) => void };
+  }
+}
 // Browser storage keys keep their names from before the rename, so saved choices carry over.
 const KEY = 'robodiag.theme';
 const DARK_QUERY = '(prefers-color-scheme: dark)';
@@ -33,6 +40,7 @@ export function useTheme() {
   const choose = useCallback((next: ThemeChoice) => {
     setTheme(next);
     if (next === 'system') delete document.documentElement.dataset.theme; else document.documentElement.dataset.theme = next;
+    window.debriefDesktop?.setTheme(next);
     try { if (next === 'system') localStorage.removeItem(KEY); else localStorage.setItem(KEY, next); } catch { /* The choice still applies for this visit. */ }
   }, []);
   return { theme, choose, dark: theme === 'dark' || (theme === 'system' && computer) };
