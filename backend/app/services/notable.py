@@ -23,10 +23,14 @@ MESSAGE = re.compile(r"\b(timeout|disconnected|brownout|overcurrent|overheat|err
 NEGATIVE = re.compile(r"\b(no|without|not an?)\s+(active\s+)?(errors?|faults?|brownouts?)\b", re.I)
 DS_MESSAGE = re.compile(
     r"\bCAN\b|timed out|overrun|not available|exception|not found|disk space|free space|"
-    r"no robot code|lost communication",
+    r"no robot code|lost communication|Voltage Brownouts: [1-9]|Rail Faults:[^\n]*?- [1-9]",
     re.I,
 )
+# A fault count that keeps rising is one thing to look at, so its number is not part of its text.
+FAULT_COUNTS = re.compile(r"Voltage Brownouts|Rail Faults")
 VOLATILE_DECIMAL = re.compile(r"\b\d+\.\d+(?:[eE][+-]?\d+)?\b")
+WHOLE_NUMBER = re.compile(r"\d+")
+COMMS_COUNT = re.compile(r"Communications Timeout: \d+")
 HEALTHY_WHEN_TRUE = re.compile(
     r"connected|valid|healthy|\bok\b|ready|present|alive|calibrated|online", re.I
 )
@@ -124,7 +128,8 @@ class Notable:
                 if name == "Events/Console" and not important:
                     return 0, None
                 if important:
-                    signature = (record.signal_id, VOLATILE_DECIMAL.sub("<reading>", value))
+                    volatile = WHOLE_NUMBER if FAULT_COUNTS.search(value) else VOLATILE_DECIMAL
+                    signature = (record.signal_id, volatile.sub("<reading>", value))
                     if signature in self.ds_patterns:
                         return 0, None
                     if len(self.ds_patterns) < self.kept:
@@ -133,7 +138,9 @@ class Notable:
                         FAULT_MESSAGE,
                         "Driver Station report; repeated text patterns are sampled once",
                     )
-            if MESSAGE.search(value) and not NEGATIVE.search(value) and value != before:
+            # The routine timeout count would otherwise make every status line look like a fault.
+            said = COMMS_COUNT.sub("", value)
+            if MESSAGE.search(said) and not NEGATIVE.search(said) and value != before:
                 return FAULT_MESSAGE, None
             # A first message is context, not a change, just as a flag's first value is.
             return (

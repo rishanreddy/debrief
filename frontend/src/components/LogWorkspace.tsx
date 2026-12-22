@@ -161,7 +161,7 @@ function SavedLog({ source, intake, onRemoved, onBack }: { source: LogImport; in
           ].filter(Boolean).map(fact => <span key={fact}>{fact}</span>)}
         </p>}
         {(source.status === 'ready' || source.status === 'partial') && source.format === 'driver_station' && source.files.length === 1 && <p className="report-note">{source.files[0]?.role === 'dsevents'
-          ? 'Events only. Battery voltage and robot status are not in this file, so Debrief cannot check them.'
+          ? 'Events only. Battery voltage readings are not in this file. Brownouts are counted from Driver Station messages.'
           : 'Telemetry only. Robot messages and stack traces are unavailable. Debrief now reads .dsevents files.'}</p>}
       </div>
       <Button variant="outline" size="sm" className="report-upload" disabled={intake.busy} onClick={() => intake.files.current?.click()}><Upload data-icon="inline-start" />Choose another log</Button>

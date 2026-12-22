@@ -83,7 +83,7 @@ test('a telemetry file alone is explained, an event file alone works, and the fl
   await toRobot(page);
   await expect(page.getByRole('heading', { name: MATCH, exact: true })).toBeVisible();
   await expect(page.getByText(/Qualification match 2/)).toBeVisible();
-  await expect(page.getByText('Events only. Battery voltage and robot status are not in this file, so Debrief cannot check them.', { exact: true })).toBeVisible();
+  await expect(page.getByText('Events only. Battery voltage readings are not in this file. Brownouts are counted from Driver Station messages.', { exact: true })).toBeVisible();
   await expect(page.getByText('Your log is saved', { exact: true })).toBeVisible();
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
   const scan = await new AxeBuilder({ page }).withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'wcag22aa']).analyze();
