@@ -36,7 +36,7 @@ from .sample_log import sample_log
 
 logger = logging.getLogger(__name__)
 MAX_FINDINGS = 100
-PROMPT_VERSION = "discovery-with-locations-9"
+PROMPT_VERSION = "discovery-with-locations-10"
 
 
 class SourceChanged(ValueError):
@@ -351,6 +351,21 @@ def locate_by_message(
 CONTROLLER = re.compile(r"roborio|\brio\b|systemcore|robot controller", re.I)
 WHERE_TO_LOOK = (
     (
+        re.compile(r"color[ _]sensor", re.I),
+        (re.compile(r"colou?r.?sensor", re.I), CONTROLLER),
+        "A color sensor problem is checked at the sensor and its cable to the robot controller.",
+    ),
+    (
+        re.compile(r"\brail\b", re.I),
+        (CONTROLLER,),
+        "The counted power rails belong to the robot controller and feed what is wired to it.",
+    ),
+    (
+        re.compile(r"radio[ _]firmware", re.I),
+        (re.compile(r"\bradio\b|\bvh-?\d+", re.I),),
+        "Radio firmware is updated on the robot radio.",
+    ),
+    (
         re.compile(r"\bCAN\b|_can\b"),
         (re.compile(r"power distribution|\bpd[hp]\b", re.I), CONTROLLER),
         "CAN problems are traced along the CAN bus, which commonly ends at the power distribution "
@@ -374,7 +389,8 @@ WHERE_TO_LOOK = (
     ),
     (
         re.compile(
-            r"overrun|loop|watchdog|exception|crash|storage|disk|memory|software|code|subsystem",
+            r"overrun|loop|watchdog|exception|crash|storage|disk|memory|software|code|subsystem"
+            r"|motor_safety",
             re.I,
         ),
         (CONTROLLER,),
@@ -405,7 +421,11 @@ def locate_by_issue(finding: RealFinding, parts) -> list[SuggestedPart]:
     """Where to start checking for this kind of issue, when nothing names a part. Never presented
     as the cause: it is the usual first place to look, chosen from the issue, not a reading."""
     text = f"{finding.title} {finding.category}"
-    devices = [part for part in parts if part.kind == "electronics" and part.node_id is not None]
+    devices = [
+        part
+        for part in parts
+        if part.kind in ("electronics", "sensor") and part.node_id is not None
+    ]
     for issue, places, reason in WHERE_TO_LOOK:
         if not issue.search(text):
             continue
@@ -680,6 +700,7 @@ def process_analysis(
         signals = storage.logs.signal_page(session_id, search="", offset=0, limit=10000).items
         names = {item.id: item.name for item in signals}
         is_driver_station = source.format == "driver_station"
+        has_telemetry = any(item.role == "dslog" for item in source.files)
         rules = Rules(revision, names, messages=not is_driver_station)
         driver_checks = DriverStationChecks(names, rules.emit) if is_driver_station else None
         if is_driver_station:
@@ -688,10 +709,10 @@ def process_analysis(
                 "individual-device telemetry. Part locations require supporting names or "
                 "confirmed mappings."
             )
-            if len(source.files) < 2:
+            if not has_telemetry:
                 limitations.add(
-                    "Only one Driver Station file was provided. Upload the matching telemetry "
-                    "and events together for the most complete review."
+                    "An event log has no battery, link, or enabled readings. Brownouts and rail "
+                    "faults come from the counts the Driver Station wrote into it."
                 )
         elif not revision or not any(binding.meaning != "context" for binding in revision.bindings):
             limitations.add(
@@ -852,10 +873,17 @@ def process_analysis(
                 ],
             }
             if is_driver_station:
+                summary = source.summary.model_dump() if source.summary else None
+                if summary and not has_telemetry:
+                    # Zero would read as "none happened" when nothing could be measured.
+                    summary = {
+                        key: summary[key]
+                        for key in ("title", "errors", "warnings", "driver_station_version")
+                    }
                 payload["log_context"] = {
                     "format": "driver_station",
                     "started_at": source.started_at,
-                    "summary": source.summary.model_dump() if source.summary else None,
+                    "summary": summary,
                     "files": [item.role for item in source.files],
                     "time_basis": (
                         "Seconds relative to the Driver Station recording, "
@@ -869,6 +897,12 @@ def process_analysis(
                         "next change. RobotLink indicates whether battery/status reports were "
                         "received. RobotSilent means mode reports were absent for at least half a "
                         "second, not proof that code crashed."
+                    )
+                    if has_telemetry
+                    else (
+                        "None. Only the event log was saved, so there are no battery, link, or "
+                        "enabled readings. 'Input Voltage Brownouts' and 'Rail Faults' in Driver "
+                        "Station text are counts since it connected to the robot."
                     ),
                     "limitations": (
                         "Channels and CAN IDs do not establish a physical part, so a place to "
@@ -1052,7 +1086,7 @@ def process_analysis(
             ),
             provenance=Provenance(
                 parser_version="driver-station-1" if is_driver_station else "wpilog-1",
-                rules_version="driver-station-1" if is_driver_station else "explicit-status-1",
+                rules_version="driver-station-2" if is_driver_station else "explicit-status-1",
                 prompt_version=PROMPT_VERSION,
                 connection_id=request.connection_id,
                 provider=connection.provider if connection else None,

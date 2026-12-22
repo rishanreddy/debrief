@@ -201,3 +201,16 @@ def test_a_log_that_fits_is_kept_whole_and_in_order():
     [section] = chosen.sections(4)
     assert [record.ordinal for record, _ in section] == list(range(1, 19))
     assert chosen.total == 0
+
+
+def test_driver_station_fault_counts_reach_the_ai_once_and_zero_counts_do_not_stand_out():
+    status = signal(1, "Events/DriverStation", "string").model_copy(update={"source": "dsevents"})
+    digest = Notable([status])
+
+    def counted(ordinal: int, brownouts: int) -> int:
+        text = f"Info Communications Timeout: 3 Input Voltage Brownouts: {brownouts}."
+        return digest.score(reading(ordinal, 1, text))[0]
+
+    assert counted(1, 0) < notable.FAULT_MESSAGE
+    assert counted(2, 1) == notable.FAULT_MESSAGE
+    assert counted(3, 2) == 0 and counted(4, 40) == 0
