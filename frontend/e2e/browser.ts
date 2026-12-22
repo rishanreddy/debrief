@@ -26,7 +26,6 @@ export async function ready(page: Page, kind: 'cad' | 'placeholder'): Promise<vo
   }
   await expect(page.getByText(kind === 'cad' ? 'Team CAD assembly' : 'Practice robot', { exact: true })).toBeVisible();
   await expect(page.getByRole('button', { name: kind === 'cad' ? 'Robot CAD' : 'Demo robot', exact: true })).toHaveAttribute('aria-pressed', 'true');
-  await expect(page.getByText('Backend connected', { exact: true })).toBeVisible();
   await expect(page.getByRole('button', { name: 'Motor disconnect', exact: true })).toBeEnabled();
 }
 

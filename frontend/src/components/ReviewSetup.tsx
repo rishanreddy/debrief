@@ -7,20 +7,23 @@ import { ErrorNotice } from './ErrorNotice';
 
 export const SHARING = 'Your connected AI receives log readings, robot part names, and your robot description. Your original files stay on this computer.';
 
-/** The original robot CAD in use. It is optional and is kept for every later log. */
-export function CadStatus({ intake }: { intake: IntakeControls }) {
+/**
+ * The original robot CAD in use. It is optional and is kept for every later log. A screen that already
+ * asks for the model in its own words passes `explain={false}`, and adding it becomes the main action.
+ */
+export function CadStatus({ intake, explain = true }: { intake: IntakeControls; explain?: boolean }) {
   const { asset, model, cad } = intake;
   const idle = !cad.isPending;
   return <div className="cad-status">
-    <p className="setup-line" data-state={cad.isPending ? 'uploading' : asset ? 'saved' : 'empty'} role={cad.isPending ? 'status' : undefined}>{cad.isPending ? <LoaderCircle className="animate-spin" aria-hidden="true" /> : asset ? <Check aria-hidden="true" /> : <Box aria-hidden="true" />}
+    {(explain || cad.isPending || asset || model.isPending) && <p className="setup-line" data-state={cad.isPending ? 'uploading' : asset ? 'saved' : 'empty'} role={cad.isPending ? 'status' : undefined}>{cad.isPending ? <LoaderCircle className="animate-spin" aria-hidden="true" /> : asset ? <Check aria-hidden="true" /> : <Box aria-hidden="true" />}
       <span>{cad.isPending ? 'Saving your model and checking its resources...' : asset ? asset.name : model.isPending ? 'Looking for your saved model...'
-        : 'Add your 3D robot model to see where to look. This is optional and only needed once.'}</span></p>
+        : 'Add your 3D robot model to see where to look. This is optional and only needed once.'}</span></p>}
     {asset?.inventory && !cad.isPending && <CadInventoryLine inventory={asset.inventory} />}
     <div className="log-actions">
-      <Button variant="outline" size="sm" disabled={!idle} onClick={() => intake.files.current?.click()}><Upload data-icon="inline-start" />{asset ? 'Replace CAD' : 'Add CAD'}</Button>
+      <Button variant={explain || asset ? 'outline' : 'default'} size="sm" disabled={!idle} onClick={() => intake.files.current?.click()}><Upload data-icon="inline-start" />{asset ? 'Replace CAD' : 'Add CAD'}</Button>
       <Button variant="ghost" size="sm" disabled={!idle} onClick={() => intake.folder.current?.click()}><FolderOpen data-icon="inline-start" />Choose CAD folder</Button>
     </div>
-    <p className="log-hint">Use your original .glb or .gltf. For a .gltf with separate files, choose its whole export folder.</p>
+    {explain && <p className="log-hint">Use your original .glb or .gltf. For a .gltf with separate files, choose its whole export folder.</p>}
     {cad.error && <ErrorNotice error={cad.error} title="Your CAD could not be saved" />}
     {model.error && <ErrorNotice error={model.error} title="Saved CAD could not be loaded" onRetry={() => { void model.refetch(); }} />}
   </div>;
@@ -44,9 +47,8 @@ export function AIConnectPrompt({ ai, onRetry }: { ai: AIDefault; onRetry?: () =
   let content;
   switch (ai.state) {
     case 'needs_connection':
-      content = <><p>Connect AI once to explain possible problems and find the affected parts. Future logs are reviewed automatically.</p>
-        <Button onClick={setup.open}>Connect AI</Button>
-        <p className="log-hint">Use your ChatGPT / Codex plan, an API key, or a model on this computer.</p></>;
+      content = <><p>Connect AI to explain possible problems and find the affected parts. Future logs are reviewed automatically.</p>
+        <Button onClick={setup.open}>Connect AI</Button></>;
       break;
     case 'needs_permission':
       content = <><p>{name} is connected. Allow it to review your logs?</p>
@@ -65,5 +67,5 @@ export function AIConnectPrompt({ ai, onRetry }: { ai: AIDefault; onRetry?: () =
     case 'ready':
       return null;
   }
-  return <div className="ai-prompt">{content}{failure && <ErrorNotice error={failure} />}</div>;
+  return <div className="ai-prompt" data-state={ai.state}>{content}{failure && <ErrorNotice error={failure} />}</div>;
 }

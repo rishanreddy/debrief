@@ -86,3 +86,6 @@ details > summary { border-radius: var(--radius-control); }
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after { animation: none !important; transition: none !important; scroll-behavior: auto !important; }
 }
+
+.crash-screen { display: flex; flex-direction: column; align-items: flex-start; gap: 16px; }
+.crash-screen p { margin-block-start: 8px; color: var(--muted-foreground); }

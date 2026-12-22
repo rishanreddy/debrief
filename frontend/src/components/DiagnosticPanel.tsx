@@ -16,7 +16,7 @@ export function DiagnosticPanel({ report, connection, selectedFaultId, onFault }
       <div><p>Robot health</p><h3>{connection === 'disconnected' ? 'Report unavailable' : status === 'healthy' ? 'All systems healthy'
         : status === 'critical' ? 'Critical fault detected' : status === 'warning' ? 'Inspection recommended' : 'Connecting...'}</h3></div>
     </div>}
-    {connection === 'disconnected' && <div className="stale-note" role="status">The backend is offline. Any visible findings are the last received demo report.</div>}
+    {connection === 'disconnected' && <div className="stale-note" role="status">Debrief is not responding. Any visible findings are the last received demo report.</div>}
     {report && report.findings.length > 0 ? <>
       <div className="diagnostic-section-title">Active findings <span>Simulated</span></div>
       <FaultList findings={report.findings} selectedId={active?.id ?? null} onSelect={onFault} />

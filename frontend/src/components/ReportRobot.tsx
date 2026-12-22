@@ -10,6 +10,7 @@ import { partPaths, reportMapping } from '../services/sceneMappings';
 import { modelAssets } from '../services/modelAssets';
 import { RobotViewer } from './LazyRobotViewer';
 import { CoverageDetails, ReportView } from './ReportView';
+import { clock } from './FindingsList';
 import { MoreOptions, OptionSection, useMoreState, type MoreState } from './MoreOptions';
 import { ComponentInspector } from './ComponentInspector';
 import { BindingDialog } from './BindingDialog';
@@ -277,7 +278,6 @@ export function ReportRobot({
             report={filtered}
             selectedId={parameters.get('finding')}
             onSelect={select}
-            showRobotLink={false}
             showCoverage={false}
             timeFiltered={atTime !== null}
             onAssign={setBinding}
@@ -372,14 +372,8 @@ export function ReportRobot({
             <Button variant="outline" aria-expanded={partsOpen} aria-controls="report-part-browser" onClick={() => setPartsOpen(value => !value)}>
               Find a part
             </Button>
-            <Button
-              variant="outline"
-              disabled={xr.kind !== 'available' || model.kind !== 'ready'}
-              title={xr.kind === 'unavailable' ? xr.reason : 'Open immersive VR'}
-              onClick={() => { void controller.current?.enterVR(); }}
-            >
-              Enter VR
-            </Button>
+            {xr.kind === 'available' && <Button variant="outline" disabled={model.kind !== 'ready'}
+              onClick={() => { void controller.current?.enterVR(); }}>Enter VR</Button>}
           </div>
           {partsOpen && (
             <div id="report-part-browser">
@@ -404,11 +398,7 @@ export function ReportRobot({
               <CadStatus intake={intake} />
             </details>
           )}
-          {assetId && (
-            <OptionSection title="How Debrief reads your robot">
-              <CadMapPanel assetId={assetId} />
-            </OptionSection>
-          )}
+          {assetId && <CadMapPanel assetId={assetId} />}
           <div className="time-filter">
             <label htmlFor="results-time">Show findings at a robot time</label>
             <input
@@ -417,10 +407,11 @@ export function ReportRobot({
               min={0}
               max={Math.max(...report.findings.map(item => item.end_us), 1)}
               value={atTime ?? 0}
-              aria-valuetext={atTime === null ? 'All findings' : `${atTime / 1_000_000} seconds`}
+              aria-valuetext={atTime === null ? 'All times' : clock(atTime)}
               onChange={event => setAtTime(Number(event.target.value))}
             />
-            <Button variant="ghost" onClick={() => setAtTime(null)}>Show all times</Button>
+            <output htmlFor="results-time">{atTime === null ? 'All times' : clock(atTime)}</output>
+            {atTime !== null && <Button variant="ghost" onClick={() => setAtTime(null)}>Show all times</Button>}
           </div>
         </OptionSection>
         <OptionSection title="View in a headset">

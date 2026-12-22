@@ -1,6 +1,6 @@
 import { useRef, useState, type ReactNode } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { useNavigate, useSearchParams } from 'react-router-dom';
+import { useSearchParams } from 'react-router-dom';
 import type { AnalysisReport, RealFinding, SuggestedPart } from '../types/analysis';
 import { Balloon, FindingsList, clock } from './FindingsList';
 import { logTime } from '../types/logs';
@@ -23,7 +23,7 @@ const SEVERITY = {
 /** How much of the log was read, what limits the review, and the downloads. */
 export function CoverageDetails({ report }: { report: AnalysisReport }) {
   return <>
-    <p>{report.coverage.checked_records.toLocaleString()} of {report.coverage.total_records.toLocaleString()} readings checked. {report.coverage.ai_reviewed_records.toLocaleString()} readings included in AI review.</p>
+    <p>{report.coverage.checked_records.toLocaleString()} of {report.coverage.total_records.toLocaleString()} readings checked.{report.provenance.model_id && ` ${report.coverage.ai_reviewed_records.toLocaleString()} readings included in AI review.`}</p>
     {report.provenance.model_id && <p>Model: {report.provenance.model_id}. {report.provenance.calls_made} AI requests attempted through {report.provenance.provider}.</p>}
     {report.provenance.source_report_id && <p>Location confirmed using an existing analysis. No new AI request was needed.</p>}
     <ul>{report.coverage.limitations.map(value => <li key={value}>{value}</li>)}</ul>
@@ -31,16 +31,15 @@ export function CoverageDetails({ report }: { report: AnalysisReport }) {
   </>;
 }
 
-export function ReportView({ ask, report, onSelect, selectedId, showRobotLink = true, showCoverage = true, onAssign, timeFiltered = false, onPreviewPart, onShowLocation, onConfirmPart, confirming = false, aside = [], onSetAside, onRestore }: {
+export function ReportView({ ask, report, onSelect, selectedId, showCoverage = true, onAssign, timeFiltered = false, onPreviewPart, onShowLocation, onConfirmPart, confirming = false, aside = [], onSetAside, onRestore }: {
   report: AnalysisReport; onSelect?: (id: string) => void; selectedId?: string | null;
-  showRobotLink?: boolean; showCoverage?: boolean; onAssign?: (signalId: number) => void; timeFiltered?: boolean;
+  showCoverage?: boolean; onAssign?: (signalId: number) => void; timeFiltered?: boolean;
   onPreviewPart?: (part: SuggestedPart) => void; onShowLocation?: (componentId: string) => void; onConfirmPart?: (findingId: string, part: SuggestedPart) => void; confirming?: boolean;
   /** A way to ask about the selected finding, placed after its checks. */
   ask?: (findingId: string) => ReactNode;
   /** Findings the team marked as not a problem, listed quietly with a way back. */
   aside?: RealFinding[]; onSetAside?: (findingId: string) => void; onRestore?: (findingId: string) => void;
 }) {
-  const navigate = useNavigate();
   const [parameters, setParameters] = useSearchParams();
   const client = useQueryClient();
   const [record, setRecord] = useState<number | null>(null);
@@ -102,7 +101,6 @@ export function ReportView({ ask, report, onSelect, selectedId, showRobotLink = 
       <div className="recorded-observation"><h4>What the log recorded</h4><p>{active.observation}</p></div>
       {onSetAside && <div className="finding-actions"><Button variant="outline" size="sm" onClick={() => onSetAside(active.id)}>Not a problem</Button></div>}
       {ask?.(active.id)}
-      {showRobotLink && <Button onClick={() => navigate(`/?view=robot&report=${report.id}&log=${report.session_id}&finding=${encodeURIComponent(active.id)}`)}>View on robot</Button>}
       <details className="finding-more"><summary>More about this issue</summary><div className="finding-more-body">
         {active.hypotheses.length > 1 && <section><h4>More possible explanations</h4><ul>{active.hypotheses.slice(1).map(value => <li key={value}>{value}</li>)}</ul></section>}
         <section><h4>Recorded evidence</h4><div className="report-evidence">{active.evidence.map(evidence => <div key={evidence.ordinal}>
@@ -128,7 +126,7 @@ export function ReportView({ ask, report, onSelect, selectedId, showRobotLink = 
       </div></details>
       {review.error && <ErrorNotice error={review.error} />}
     </article>}</div>
-    {!active && <Alert><AlertTitle>{timeFiltered ? 'Try another time in the log' : report.assessment === 'incomplete' ? 'Continue with the recorded data' : 'Keep checking the robot'}</AlertTitle><AlertDescription>{timeFiltered ? 'Move the time control or choose Show all times to return to the complete finding list.' : showRobotLink ? 'Explore the readings below, confirm the signals your team records, or add an optional AI review. A log can only describe what was recorded.' : 'Return to the log report to explore readings or add an optional AI review. A log can only describe what was recorded.'}</AlertDescription></Alert>}
+    {!active && <Alert><AlertTitle>{timeFiltered ? 'Try another time in the log' : report.assessment === 'incomplete' ? 'Continue with the recorded data' : 'Keep checking the robot'}</AlertTitle><AlertDescription>{timeFiltered ? 'Move the time control or choose Show all times to return to the complete finding list.' : 'Explore the recorded data under More options, or add an optional AI review. A log can only describe what was recorded.'}</AlertDescription></Alert>}
     {showCoverage && <details className="log-file-details"><summary>Review coverage and report details</summary><CoverageDetails report={report} /></details>}
     {record !== null && <SourceDialog sessionId={report.session_id} ordinal={record} returnFocus={() => trigger.current?.focus()} onClose={() => setRecord(null)} />}
   </section>;

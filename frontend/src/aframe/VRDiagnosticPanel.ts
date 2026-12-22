@@ -274,7 +274,7 @@ export class VRDiagnosticPanel {
     const findings = report?.findings ?? [];
     const finding = findings.find(candidate => candidate.id === this.currentId)
       ?? (selection ? findings.find(candidate => candidate.component_id === selection.componentId) : findings[0]);
-    this.status.setAttribute('text', 'value', connection === 'connecting' ? 'Connecting to diagnostic server...'
+    this.status.setAttribute('text', 'value', connection === 'connecting' ? 'Connecting to Debrief...'
       : connection === 'disconnected' ? 'Backend offline. Any displayed report is stale.'
       : `${report?.mode === 'robot_analysis' ? 'Causes unverified' : busy ? 'Updating demo...' : 'Demo data only'} | ${report?.status ?? 'connecting'} | ${findings.length} ${findings.length === 1 ? 'finding' : 'findings'}`);
     this.title.setAttribute('text', 'value', `Debrief  /  ${report?.mode === 'robot_analysis' ? 'Saved log report' : 'Demo diagnostics'}`);
@@ -304,7 +304,7 @@ export class VRDiagnosticPanel {
         : selection ? `${selection.name}\n${selection.meshCount} original surfaces selected.\n\n${component?.description ?? 'No diagnostic role assigned. Assign this part using Team component setup on the webpage.'}\n\nUse Isolate to inspect the part or Hide part to reach components behind it.`
           : report?.mode === 'robot_analysis' ? 'No finding is selected. This does not establish robot health. Unrecorded faults can still be present.'
           : report ? 'No simulated faults.\n\nPoint at a robot part and press a trigger.\n\nHold one grip to move the model. Hold both grips to resize and turn it.\n\nChoose a demo on the left panel.'
-            : 'No diagnostic report received. Reconnect the backend to use demo scenarios.';
+            : 'No report received yet. Check that Debrief is running on the computer.';
       this.content(content);
       if (this.tab === 'fault') this.page(findings, finding?.id);
     };

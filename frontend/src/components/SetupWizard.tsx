@@ -43,17 +43,18 @@ export function SetupWizard({ state }: { state: z.infer<typeof setupStateSchema>
         <h1>Set up Debrief</h1>
         <p>Two quick steps, once. After that, just choose a log.</p>
       </header>
-      <Stepper steps={STEPS} current={step} label="Setup progress" />
+      <Stepper steps={STEPS} current={step} done={aiReady ? ['ai'] : []} label="Setup progress" />
       <div className="setup-stage" aria-busy={save.isPending}>
         <h2 ref={heading} tabIndex={-1}>{step === 'ai' ? 'Connect an AI' : 'Add your robot’s original CAD'}</h2>
         {step === 'ai' ? <>
           <p>Debrief can check logs on this computer. Connect AI for more detailed explanations and help finding parts on your robot.</p>
           {aiStatus}
-          <Button variant={aiReady ? 'default' : 'outline'} disabled={save.isPending} onClick={() => save.mutate('robot')}>{aiReady ? 'Continue to robot' : 'Continue without AI'}<ArrowRight data-icon="inline-end" /></Button>
+          <div className="log-actions setup-next"><Button variant={aiReady ? 'default' : 'outline'} disabled={save.isPending} onClick={() => save.mutate('robot')}>{aiReady ? 'Continue to robot' : 'Continue without AI'}<ArrowRight data-icon="inline-end" /></Button></div>
         </> : <>
           <p>Choose the .glb file from your CAD, or the whole export folder for a .gltf. Debrief keeps your model exactly as it is.</p>
-          <CadStatus intake={intake} />
-          <p className="setup-autonomy">No component tagging is required. You can see how Debrief reads your model any time in Settings.</p>
+          <CadStatus intake={intake} explain={false} />
+          <p className="setup-autonomy">{intake.asset ? 'No component tagging is required. You can see how Debrief reads your model any time in Settings.'
+            : 'Add your model to continue, or choose Set up later and add it from Settings.'}</p>
           <div className="log-actions"><Button variant="ghost" disabled={save.isPending || intake.cad.isPending} onClick={() => save.mutate('ai')}><ArrowLeft data-icon="inline-start" />Back</Button>
             <Button disabled={!robotReady || save.isPending} onClick={() => save.mutate('finish')}>{save.isPending ? 'Saving setup...' : 'Start reviewing logs'}<ArrowRight data-icon="inline-end" /></Button></div>
         </>}

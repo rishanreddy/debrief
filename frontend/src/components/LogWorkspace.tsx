@@ -84,7 +84,7 @@ function SignalBrowser({ source }: { source: ReadyImport }) {
   const selected = items.find(signal => signal.id === selectedId) ?? items[0];
   return <div className="log-browser">
     <section className="log-signal-browser" aria-label="Recorded signals"><Label htmlFor="log-search">Find a recorded signal</Label>
-      <Input id="log-search" value={search} onChange={event => setSearch(event.target.value)} placeholder="Search motors, voltage, messages..." type="search" />
+      <Input id="log-search" value={search} onChange={event => setSearch(event.target.value)} placeholder="Search signals..." type="search" />
       {signals.error && <ErrorNotice error={signals.error} title="Signals could not be loaded" onRetry={() => { void signals.refetch(); }} />}
       {signals.isPending && <p role="status">Loading signals...</p>}
       {!signals.isPending && !items.length && <p className="log-hint">{search ? 'No signals match. Try a different search.' : 'This file contains no recorded signals.'}</p>}
@@ -139,7 +139,7 @@ function SavedLog({ source, intake, onRemoved, onBack }: { source: LogImport; in
       break;
     case 'ready': case 'partial':
       content = <>
-        {source.warnings.length > 0 && <Alert variant="warning"><TriangleAlert aria-hidden="true" /><AlertTitle>Some data could not be read</AlertTitle><AlertDescription><ul>{source.warnings.map(warning => <li key={warning}>{warning}</li>)}</ul></AlertDescription></Alert>}
+        {source.warnings.length > 0 && <Alert variant="warning"><TriangleAlert aria-hidden="true" /><AlertTitle>Some data could not be read</AlertTitle><AlertDescription><ul className="list-disc ps-5">{source.warnings.map(warning => <li key={warning}>{warning}</li>)}</ul></AlertDescription></Alert>}
         <LogAnalysis sessionId={source.id} intake={intake} sampleData={source.origin === 'sample'}>
           <details className="recorded-data" onToggle={event => setExploring(event.currentTarget.open)}><summary>Explore recorded data</summary>{exploring && <SignalBrowser source={source} />}</details>
           <OptionSection title="File information and options">{fileContent}</OptionSection>

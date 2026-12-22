@@ -17,8 +17,8 @@ export function Intake({ intake, dragging }: { intake: IntakeControls; dragging:
     <section className="log-welcome" aria-label="Open a robot log" data-dragging={dragging}>
       <Empty><EmptyHeader><EmptyTitle><h2>Drop your robot log here</h2></EmptyTitle>
         <EmptyDescription>{dragging ? 'Drop your files here to open them.' : intake.asset
-          ? `A Driver Station .dsevents file or a WPILOG, up to 100 MB. Findings are shown on ${intake.asset.name}.`
-          : 'A Driver Station .dsevents file or a WPILOG, up to 100 MB.'}</EmptyDescription></EmptyHeader>
+          ? `A Driver Station .dsevents file or a WPILOG, up to 100\u00a0MB. Findings are shown on ${intake.asset.name}.`
+          : 'A Driver Station .dsevents file or a WPILOG, up to 100\u00a0MB.'}</EmptyDescription></EmptyHeader>
         <EmptyContent><div className="log-actions"><Button size="lg" disabled={intake.busy} onClick={() => intake.files.current?.click()}><FolderOpen data-icon="inline-start" />Choose a log</Button>
           <Button size="lg" variant="outline" disabled={intake.busy} onClick={intake.sample}>Try a sample log</Button></div></EmptyContent></Empty>
     </section>

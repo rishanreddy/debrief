@@ -4,6 +4,7 @@ import { Link, useSearchParams } from 'react-router-dom';
 import { z } from 'zod';
 import { headsetApi } from '../services/headset';
 import type { VRLibrary } from '../types/vr';
+import { BootScreen } from './BootScreen';
 import { BrandMark } from './BrandMark';
 import { ErrorNotice } from './ErrorNotice';
 import { HeadsetWorkspace, type HeadsetTarget } from './HeadsetWorkspace';
@@ -99,7 +100,7 @@ export function HeadsetPage() {
   return <main className="headset-page" id="main-content" tabIndex={-1}>
     <div className="headset-brand"><BrandMark /><span>Debrief</span></div>
     <h1>Debrief on your headset</h1>
-    {me.isPending && <p role="status">Opening Debrief...</p>}
+    {me.isPending && <BootScreen />}
     {me.error && <ErrorNotice error={me.error} title="Debrief could not be reached" onRetry={() => { void me.refetch(); }} />}
     {connecting && <p role="status">Connecting this headset...</p>}
     {me.data && !me.data.paired && !connecting && cable && <>

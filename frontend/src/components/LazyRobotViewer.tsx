@@ -11,7 +11,7 @@ const Viewer = lazy(() => load().then(module => ({ default: module.RobotViewer }
 export function preloadRobotViewer(): void { void load().catch(() => { /* The viewer shows its own load error. */ }); }
 
 /** The viewer's own loading panel, in the same place and size, so nothing jumps when it arrives. */
-function Preparing() {
+export function PreparingRobot() {
   return <section className="viewer-panel panel" aria-label="Robot workspace">
     <div className="viewer-stage"><div className="viewer-state" role="status"><LoaderCircle size={30} className="animate-spin" aria-hidden="true" />
       <h3>Preparing your robot</h3><p>Loading the 3D view...</p></div></div></section>;
@@ -34,5 +34,5 @@ class ViewerBoundary extends Component<{ children: ReactNode }, { failed: boolea
 }
 
 export function RobotViewer(props: ComponentProps<typeof Viewer>) {
-  return <ViewerBoundary><Suspense fallback={<Preparing />}><Viewer {...props} /></Suspense></ViewerBoundary>;
+  return <ViewerBoundary><Suspense fallback={<PreparingRobot />}><Viewer {...props} /></Suspense></ViewerBoundary>;
 }
