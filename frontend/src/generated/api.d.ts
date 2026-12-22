@@ -1737,7 +1737,7 @@ export interface components {
             app: string;
             /**
              * Version
-             * @default 0.1.0-beta.5
+             * @default 0.1.0-beta.6
              */
             version: string;
             /**
@@ -2233,7 +2233,7 @@ export interface components {
             status: "ready" | "not_ready";
             /**
              * Version
-             * @default 0.1.0-beta.5
+             * @default 0.1.0-beta.6
              */
             version: string;
             /** Checks */

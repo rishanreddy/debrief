@@ -1,7 +1,7 @@
 {
   "name": "debrief",
   "productName": "Debrief",
-  "version": "0.1.0-beta.5",
+  "version": "0.1.0-beta.6",
   "description": "See what went wrong with your FRC robot, on your own robot's CAD.",
   "author": "Rishan Reddy",
   "license": "MIT",
@@ -15,6 +15,7 @@
     "node": ">=22.12.0"
   },
   "overrides": {
+    "plist": "5.2.2",
     "semver@7": "7.8.6",
     "tar": "8.1.10"
   },
