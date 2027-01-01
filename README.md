@@ -208,7 +208,8 @@ npm run package --prefix desktop    # build the installer into desktop/release/
 For a release, update `pyproject.toml`, `uv.lock`, `desktop/package.json`, `desktop/package-lock.json`,
 and the generated API types together. Push a matching tag from the tested merge commit. GitHub Actions
 runs the browser journeys, exercises a real Driver Station log through the bundled server, and builds
-installers for Apple Silicon, Intel Mac, Windows, and Linux in a draft release.
+installers for Apple Silicon, Intel Mac, Windows, and Linux in a draft release. The pull request with
+the new version builds the same installers without publishing them, so wait for it to pass first.
 
 Stable tags require signing credentials in GitHub Actions. Configure `MAC_CSC_LINK` and
 `MAC_CSC_KEY_PASSWORD` for the Developer ID certificate, plus `APPLE_ID`,
