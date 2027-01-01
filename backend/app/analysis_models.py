@@ -183,6 +183,8 @@ class Coverage(ApiModel):
     notable_total: int = 0
     notable_reviewed: int = 0
     ai_rejected_proposals: int = Field(default=0, ge=0)
+    # The whole file could be opened and every reading in it was checked.
+    read_in_full: bool = False
     limitations: list[str]
 
 

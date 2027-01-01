@@ -81,10 +81,10 @@ export function LogAnalysis({ sessionId, intake, sampleData = false, children }:
   const carrying = Boolean(fingerprint && revisions.data && !revisionId && carried !== fingerprint);
   const carry = useMutation({ mutationFn: (value: { model_fingerprint: string; model_asset_id: string | null }) => analysisApi.carryOver(sessionId, value),
     onSuccess: async revision => {
-      if (!revision) return;
+      // None means there was nothing to carry, or that the first check carried them while this page loaded.
       await client.invalidateQueries({ queryKey: ['robot-revisions', sessionId] });
       // Without AI nothing else applies them, so the basic checks run again with them.
-      if (!ready) basic.mutate(revision.id);
+      if (revision && !ready) basic.mutate(revision.id);
     },
     onSettled: (_revision, _error, value) => setCarried(value.model_fingerprint) });
   const { mutate: carryOver, isPending: carryingOver } = carry;
@@ -113,6 +113,20 @@ export function LogAnalysis({ sessionId, intake, sampleData = false, children }:
     attempted.current.add(key);
     startReview(key, { onError: error => { if (/already being checked/i.test(error.message)) attempted.current.delete(key); } });
   }, [key, settled, reviewed, starting, startReview]);
+
+  // A log checked before the team added or updated its robot, or by a version that needed AI to find a
+  // place, is checked once more by itself so its findings appear on the CAD. A report someone has already
+  // marked up stays as they left it.
+  const unplaced = Boolean(report && (report.findings.length || !report.coverage.read_in_full) && identity.data?.kind === 'cad' && reports.data?.every(item => item.model_context?.fingerprint !== fingerprint && !item.provenance.model_id));
+  const marked = useQuery({ queryKey: ['reviews', report?.id], enabled: unplaced, queryFn: ({ signal }) => { if (!report) throw new Error('No report.'); return analysisApi.reviews(report.id, signal); } });
+  const placeKey = unplaced && marked.data?.length === 0 && ai.data && !ready && settled && !basic.isPending && fingerprint ? autoKey(['place', sessionId, fingerprint, revisionId ?? '']) : null;
+  // It can only add a place. If it cannot run, the report on the page is still right, so nothing is reported.
+  const { mutate: place } = useMutation({ mutationFn: (key: string) => analysisApi.run(sessionId, { revision_id: revisionId, model_asset_id: assetId, allow_external: false }, key), onSuccess: started });
+  useEffect(() => {
+    if (!placeKey || attempted.current.has(placeKey)) return;
+    attempted.current.add(placeKey);
+    place(placeKey);
+  }, [placeKey, place]);
 
   const latestJob = jobs.data?.[0];
   // AI was asked but nothing it was sent could be reviewed. Having nothing worth sending is different.
@@ -157,7 +171,7 @@ export function LogAnalysis({ sessionId, intake, sampleData = false, children }:
   } else if (sampleData) {
     title = 'Sample results'; detail = 'Practice data only. Open a real log whenever you are ready.';
   } else if (needsAI) {
-    title = 'Basic checks finished'; detail = 'Connect AI to find more issues and see where they are on your robot.';
+    title = 'Basic checks finished'; detail = 'Connect AI to find more issues and explain them in more detail.';
   } else {
     title = 'Checks finished'; detail = 'Your saved results are below.';
   }

@@ -57,7 +57,7 @@ export const analysisReportSchema = z.object({
   assessment: z.enum(['findings', 'no_findings', 'incomplete']), findings: z.array(realFindingSchema),
   coverage: z.object({ total_records: z.number().int(), checked_records: z.number().int(), ai_reviewed_records: z.number().int(),
     ai_total_chunks: z.number().int(), ai_completed_chunks: z.number().int(), notable_total: z.number().int(), notable_reviewed: z.number().int(),
-    ai_rejected_proposals: z.number().int().nonnegative().default(0), limitations: z.array(z.string()) }),
+    ai_rejected_proposals: z.number().int().nonnegative().default(0), read_in_full: z.boolean().default(false), limitations: z.array(z.string()) }),
   provenance: z.object({ parser_version: z.string(), rules_version: z.string(), prompt_version: z.string(),
     connection_id: z.uuid().nullable(), provider: z.string().nullable(), model_id: z.string().nullable(),
     request_limit: z.number().int(), calls_made: z.number().int(), source_report_id: z.uuid().nullable().optional() }),

@@ -93,7 +93,7 @@ export function HeadsetPage() {
   const target: HeadsetTarget | null = practice ? { kind: 'practice' } : chosen.success ? { kind: 'report', id: chosen.data } : null;
   const library: VRLibrary = reports.error ? { kind: 'error', message: reports.error.message }
     : reports.data ? { kind: 'ready', selectedId: chosen.success && !practice ? chosen.data : null,
-      reports: latestReports.map(item => ({ id: item.id, title: item.filename,
+      reports: latestReports.map(item => ({ id: item.id, title: item.title ?? item.filename,
         summary: `${new Date(item.created_at).toLocaleString()}\n${item.findings} ${item.findings === 1 ? 'finding' : 'findings'}${item.sample_data ? '\nSample log, for practice' : '\nSaved robot log'}` })) }
       : { kind: 'loading' };
   useEffect(() => { document.title = 'Headset | Debrief'; }, []);
@@ -126,7 +126,7 @@ export function HeadsetPage() {
         <EmptyDescription>Open a robot log on your computer first, or try the practice robot below.</EmptyDescription></EmptyHeader></Empty>}
       <ul className="headset-reports" aria-label="Saved reports">{latestReports.map(item => <li key={item.id}>
         <Button variant="outline" onClick={() => setParameters({ report: item.id })}>
-          <span>{item.filename}<small>{new Date(item.created_at).toLocaleString()} · {item.findings} {item.findings === 1 ? 'finding' : 'findings'}{item.sample_data ? ' · sample' : ''}</small></span>
+          <span>{item.title ?? item.filename}<small>{item.title ? `${item.filename} · ` : ''}{new Date(item.created_at).toLocaleString()} · {item.findings} {item.findings === 1 ? 'finding' : 'findings'}{item.sample_data ? ' · sample' : ''}</small></span>
         </Button></li>)}</ul>
       <Button variant="outline" onClick={() => setParameters({ demo: '1' })}>Try the practice robot</Button>
       {me.data.local ? <Button variant="ghost" asChild><Link to="/">Computer setup</Link></Button>

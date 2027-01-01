@@ -20,10 +20,12 @@ export function useIntake(onSaved: (logId: string) => void) {
     client.setQueryData(['model-asset', asset.id], asset);
     void client.invalidateQueries({ queryKey: ['robot-model'] });
   } });
-  const log = useMutation({ mutationFn: (selection: IncomingLog | 'sample') => selection === 'sample' ? logsApi.sample()
+  const log = useMutation({ mutationFn: (selection: IncomingLog | { kind: 'station'; name: string } | 'sample') => selection === 'sample' ? logsApi.sample()
+    : selection.kind === 'station' ? logsApi.openStation(selection.name)
     : selection.kind === 'wpilog' ? logsApi.upload(selection.entry.file) : logsApi.uploadDriverStation(selection.entry.file), onSuccess: source => {
     client.setQueryData(['saved-log', source.id], source);
     void client.invalidateQueries({ queryKey: ['saved-logs'] });
+    void client.invalidateQueries({ queryKey: ['station-logs'] });
     onSaved(source.id);
   } });
   /** Start saving everything in a selection. The CAD and the log upload together. */
@@ -39,6 +41,8 @@ export function useIntake(onSaved: (logId: string) => void) {
     collectDropped(transfer).then(accept, (error: unknown) => setProblem(asError(error, 'The dropped files could not be read.')));
   }
   function sample() { setProblem(null); log.reset(); log.mutate('sample'); }
+  /** Open a log straight from this computer's Driver Station folder. */
+  function openStation(name: string) { setProblem(null); log.reset(); log.mutate({ kind: 'station', name }); }
   function acceptCAD(items: IncomingFile[]) {
     setProblem(null); cad.reset();
     try { cad.mutate(sortCadIntake(items)); }
@@ -47,7 +51,7 @@ export function useIntake(onSaved: (logId: string) => void) {
   function dropCAD(transfer: DataTransfer) {
     collectDropped(transfer).then(acceptCAD, (error: unknown) => setProblem(asError(error, 'The CAD folder could not be read.')));
   }
-  return { files, folder, problem, model, asset: model.data?.asset ?? null, cad, log, accept, drop, acceptCAD, dropCAD, sample,
+  return { files, folder, problem, model, asset: model.data?.asset ?? null, cad, log, accept, drop, acceptCAD, dropCAD, sample, openStation,
     busy: cad.isPending || log.isPending };
 }
 export type IntakeControls = ReturnType<typeof useIntake>;

@@ -77,6 +77,16 @@ MATCH = re.compile(r"FMS Connected:\s+(Practice|Qualification|Elimination)\s*-\s
 VERSION = re.compile(r"FRC Driver Station\s*-\s*Version\s*([\w.]+)")
 
 
+def match_title(text: str) -> str | None:
+    """The match the field announced, such as "Qualification match 2", or None outside a match."""
+    found = MATCH.search(text)
+    if not found:
+        return None
+    replay = int(found.group(3))
+    title = f"{found.group(1)} match {found.group(2)}"
+    return f"{title} (replay {replay})" if replay > 1 else title
+
+
 def channel(index: int) -> str:
     return f"PowerDistribution/Channel{index:02d}Current"
 
@@ -334,11 +344,7 @@ def parse_driver_station(
             elif message.kind == "warning":
                 facts.warnings += 1
             if message.kind == "status":
-                if facts.title is None and (match := MATCH.search(text)):
-                    label, number, replay = match.group(1), match.group(2), int(match.group(3))
-                    facts.title = f"{label} match {number}" + (
-                        f" (replay {replay})" if replay > 1 else ""
-                    )
+                facts.title = facts.title or match_title(text)
                 if facts.version is None and (match := VERSION.search(text)):
                     facts.version = match.group(1)
 

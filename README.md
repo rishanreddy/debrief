@@ -102,13 +102,22 @@ curl.exe --fail --location --output $installer.name $installer.browser_download_
 
 <img align="right" width="420" alt="The Debrief home screen with a log drop zone and saved logs." src=".github/assets/home-light.webp#gh-light-mode-only"><img align="right" width="420" alt="The Debrief home screen with a log drop zone and saved logs." src=".github/assets/home-dark.webp#gh-dark-mode-only">
 
-1. **Connect AI** (optional). Choose OpenCode, ChatGPT, OpenRouter, an API key, or Ollama on
-   this computer. Debrief still runs its basic checks without AI.
-2. **Add your robot.** Upload the original `.glb`, or the `.gltf` export folder. Debrief asks
+1. **Add your robot.** Upload the original `.glb`, or the `.gltf` export folder. Debrief asks
    only about parts whose names leave it unclear, such as which part is the roboRIO.
-3. **Check a log.** Drop in a `.dsevents` or `.wpilog` file. Each issue gets a number, and the
-   same number marks the part to check on the robot.
-4. **Review again** at any time. Earlier results and their notes are available under **More options** → **Previous reports and analysis options**. If an import stopped, **Retry import** opens the saved copy again.
+2. **Connect AI** (optional). Choose OpenCode, ChatGPT, OpenRouter, an API key, or Ollama on
+   this computer. AI finds more and explains it for your robot. Without AI or internet, Debrief
+   still runs its basic checks and shows where to start looking.
+3. **Check a log.** On the Driver Station computer, each new match log is listed by itself: press
+   **Check this log**. Anywhere else, drop in a `.dsevents` or `.wpilog` file. Each issue gets a
+   number, and the same number marks the part to check on the robot.
+4. **Share it.** **More options** → **Download report** saves one page that anyone can open without Debrief.
+5. **Review again** at any time. Earlier results and their notes are available under **More options** → **Previous reports and analysis options**. If an import stopped, **Retry import** opens the saved copy again.
+
+### For a team
+
+Install Debrief on the Driver Station laptop, so match logs are already there, and add the same CAD
+export on each computer that will use it. Do this before an event: the download and AI sign-in need
+internet, and the basic checks do not. Each computer keeps its own logs and notes.
 
 <br clear="right">
 
@@ -199,7 +208,8 @@ npm run package --prefix desktop    # build the installer into desktop/release/
 For a release, update `pyproject.toml`, `uv.lock`, `desktop/package.json`, `desktop/package-lock.json`,
 and the generated API types together. Push a matching tag from the tested merge commit. GitHub Actions
 runs the browser journeys, exercises a real Driver Station log through the bundled server, and builds
-installers for Apple Silicon, Intel Mac, Windows, and Linux in a draft release.
+installers for Apple Silicon, Intel Mac, Windows, and Linux in a draft release. The pull request with
+the new version builds the same installers without publishing them, so wait for it to pass first.
 
 Stable tags require signing credentials in GitHub Actions. Configure `MAC_CSC_LINK` and
 `MAC_CSC_KEY_PASSWORD` for the Developer ID certificate, plus `APPLE_ID`,

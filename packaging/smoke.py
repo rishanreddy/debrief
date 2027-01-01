@@ -1,7 +1,7 @@
-"""Check a built Debrief server before it ships: it starts, serves the app, imports a log with
-its worker, finishes a review with basic checks and with an AI model (a stand-in on this
-computer, so the bundled AI libraries are exercised), and stops when the desktop app is gone.
-Uses only the standard library.
+"""Check a built Debrief server before it ships: it starts, serves the app, finds the logs the
+Driver Station saved on this computer, imports a log with its worker, finishes a review with basic
+checks and with an AI model (a stand-in on this computer, so the bundled AI libraries are
+exercised), and stops when the desktop app is gone. Uses only the standard library.
 
     uv run python packaging/smoke.py
 """
@@ -23,6 +23,7 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
 LOG = ROOT / "backend/tests/fixtures/ds/2025_08_07 18_25_32 Thu.dsevents"
+MATCH = ROOT / "backend/tests/fixtures/ds/2026_03_21 11_16_10 Sat.dsevents"
 SERVER = (
     ROOT
     / "packaging/dist/debrief-server"
@@ -91,6 +92,20 @@ class StandInModel(BaseHTTPRequestHandler):
 
     def log_message(self, *_args):
         pass
+
+
+def driver_station(scratch: Path) -> dict[str, str]:
+    """Save a match log where the Driver Station would, and say how the server finds it."""
+    if sys.platform == "win32":
+        # The real folder, below a stand-in for C:\\Users\\Public.
+        folder = scratch / "Public/Documents/FRC/Log Files/DSLogs"
+        found = {"PUBLIC": str(scratch / "Public")}
+    else:
+        folder = scratch / "DSLogs"
+        found = {"DEBRIEF_DS_LOGS": str(folder)}
+    folder.mkdir(parents=True)
+    (folder / MATCH.name).write_bytes(MATCH.read_bytes())
+    return found
 
 
 def review(base: str, session: str, body: dict, key: str) -> dict:
@@ -167,6 +182,7 @@ def main(server: Path = SERVER, dist: Path = DIST) -> None:
                 "HOME": scratch,
                 "USERPROFILE": scratch,
                 "ANDROID_ADB_SERVER_PORT": str(free_port()),
+                **driver_station(Path(scratch)),
                 **{
                     key: os.environ[key]
                     for key in ("SYSTEMROOT", "TEMP", "TMP")
@@ -204,6 +220,19 @@ def main(server: Path = SERVER, dist: Path = DIST) -> None:
             if not usb["available"] or usb["problem"]:
                 raise SystemExit(f"Smoke test failed: the bundled adb did not run ({usb})")
             call(f"{base}/api/v1/headset/disable", b"{}", {"Content-Type": "application/json"})
+            listed = call(f"{base}/api/v1/station-logs")["items"]
+            if [item["title"] for item in listed] != ["Qualification match 2"]:
+                raise SystemExit(f"Smoke test failed: the match log was not listed ({listed})")
+            match = call(
+                f"{base}/api/v1/station-logs/open",
+                json.dumps({"name": MATCH.name}).encode(),
+                {"Content-Type": "application/json"},
+            )["id"]
+            wait(
+                lambda: call(f"{base}/api/v1/sessions/{match}/reports"),
+                90,
+                "the match log was not checked by itself",
+            )
             boundary = uuid.uuid4().hex
             body = (
                 (

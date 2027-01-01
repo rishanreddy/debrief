@@ -47,7 +47,7 @@ export function AIConnectPrompt({ ai, onRetry }: { ai: AIDefault; onRetry?: () =
   let content;
   switch (ai.state) {
     case 'needs_connection':
-      content = <><p>Connect AI to explain possible problems and find the affected parts. Future logs are reviewed automatically.</p>
+      content = <><p>Connect AI to find more problems and explain them for your robot. Future logs are reviewed automatically.</p>
         <Button onClick={setup.open}>Connect AI</Button></>;
       break;
     case 'needs_permission':

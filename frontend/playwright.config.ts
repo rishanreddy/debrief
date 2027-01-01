@@ -16,6 +16,9 @@ process.env.DEBRIEF_E2E_DATA_DIR ??= mkdtempSync(join(tmpdir(), 'debrief-log-acc
 // No OpenCode is installed for the journeys until one writes a stand-in program at this path.
 process.env.DEBRIEF_E2E_OPENCODE ??= join(mkdtempSync(join(tmpdir(), 'debrief-opencode-')), 'opencode');
 
+// The folder a Driver Station would save to. Empty until a journey puts a log in it.
+process.env.DEBRIEF_E2E_DS_LOGS ??= mkdtempSync(join(tmpdir(), 'debrief-ds-logs-'));
+
 // A stand-in `adb` with a Quest on the cable, so no journey ever touches real USB devices.
 if (!process.env.DEBRIEF_E2E_ADB) {
   const program = join(mkdtempSync(join(tmpdir(), 'debrief-adb-')), 'adb.py');
@@ -58,6 +61,7 @@ export default defineConfig({
       MODEL_ASSETS_DIR: process.env.DEBRIEF_E2E_MODELS_DIR,
       DEBRIEF_DATA_DIR: process.env.DEBRIEF_E2E_DATA_DIR,
       DEBRIEF_IMPORT_WORKER: '1',
+      DEBRIEF_DS_LOGS: process.env.DEBRIEF_E2E_DS_LOGS,
       // Headset access is tested over a real HTTPS port, but never opened to the network.
       DEBRIEF_HEADSET_HOST: '127.0.0.1',
       DEBRIEF_HEADSET_PORT: '0',

@@ -114,6 +114,18 @@ class LogStorage:
             next_offset=offset + limit if len(rows) > limit else None,
         )
 
+    def opened_station_logs(self) -> set[tuple[str, int]]:
+        """Name and size of each uploaded Driver Station log. One that has grown since counts as
+        new, because the Driver Station was still writing it."""
+        table = self.imports
+        with self.engine.connect() as connection:
+            rows = connection.execute(
+                sa.select(table.c.filename, table.c.size_bytes).where(
+                    table.c.format == "driver_station", table.c.origin == "uploaded"
+                )
+            )
+            return {(name, size) for name, size in rows}
+
     def accept(
         self,
         *,

@@ -13,14 +13,26 @@ from fastapi import Path as PathParam
 from fastapi.responses import FileResponse, JSONResponse, Response
 from starlette.datastructures import UploadFile
 
-from ..import_models import ImportBase, ImportPage, LogEvidence, LogImport, RecordPage, SignalPage
+from ..import_models import (
+    ImportBase,
+    ImportPage,
+    LogEvidence,
+    LogImport,
+    ReadyImport,
+    RecordPage,
+    SignalPage,
+    StationLog,
+    StationLogChoice,
+    StationLogs,
+)
 from ..models import MAX_INTEGER
-from ..services import driver_station
+from ..services import driver_station, station_folder
 from ..services.log_storage import LogStorage
 from ..services.sample_log import sample_log
 from ..services.wpilog_import import read_records
 
 router = APIRouter(prefix="/api/v1/sessions", tags=["Robot logs"])
+station_router = APIRouter(prefix="/api/v1/station-logs", tags=["Robot logs"])
 MAX_UPLOAD_BYTES = 100 * 1024 * 1024
 # One event file within the single-file limit, plus form overhead.
 MAX_DRIVER_STATION_BODY = MAX_UPLOAD_BYTES + 1024 * 1024
@@ -66,7 +78,12 @@ def sessions(
     offset: int = Query(0, ge=0, le=MAX_INTEGER),
     limit: int = Query(20, ge=1, le=100),
 ):
-    return storage(request).list_imports(offset=offset, limit=limit)
+    page = storage(request).list_imports(offset=offset, limit=limit)
+    opened = [item for item in page.items if isinstance(item, ReadyImport)]
+    results = request.app.state.analysis_storage.results([item.id for item in opened])
+    for item in opened:
+        item.result = results.get(item.id)
+    return page
 
 
 @router.post("/import", response_model=LogImport, status_code=202)
@@ -196,20 +213,94 @@ async def upload_driver_station(request: Request):
                 }
         if received is None:
             raise HTTPException(422, EVENTS_ONLY)
+        result = accept_events(store, session_id, received)
+        accepted = True
+        return result
+    finally:
+        if not accepted:
+            shutil.rmtree(folder, ignore_errors=True)
+
+
+def session_name(filename: str) -> str:
+    return re.sub(r"\.dsevents$", "", filename, flags=re.I)
+
+
+def accept_events(store: LogStorage, session_id: str, received: dict) -> LogImport:
+    """Queue the event file saved as `upload.dsevents.pending` in the session's folder."""
+    pending = store.folder(session_id) / "upload.dsevents.pending"
+    try:
+        with pending.open("rb") as original:
+            driver_station.read_header(original.read(20))
+    except driver_station.NotADriverStationLog as error:
+        raise HTTPException(415, str(error)) from None
+    pending.replace(store.source_path(session_id, "dsevents"))
+    return store.accept(
+        session_id=session_id,
+        filename=session_name(received["name"]),
+        origin="uploaded",
+        size_bytes=received["size_bytes"],
+        sha256=received["sha256"],
+        format="driver_station",
+        files=[received],
+    )
+
+
+@station_router.get("", response_model=StationLogs)
+def station_logs(request: Request, limit: int = Query(5, ge=1, le=200)):
+    """New logs in the Driver Station's folder on this computer, newest first."""
+    found = station_folder.find()
+    opened = storage(request).opened_station_logs() if found else set()
+    new = [item for item in found if (session_name(item.name), item.size) not in opened]
+    items = []
+    for item in new[:limit]:
+        started_at, title = station_folder.describe(item)
+        items.append(
+            StationLog(name=item.name, started_at=started_at, title=title, size_bytes=item.size)
+        )
+    return StationLogs(items=items, more=len(new) > limit)
+
+
+@station_router.post("/open", response_model=LogImport, status_code=202)
+def open_station_log(value: StationLogChoice, request: Request):
+    """Copy one listed log into Debrief. Only a name the folder itself lists is ever opened."""
+    chosen = next((item for item in station_folder.find() if item.name == value.name), None)
+    if chosen is None:
+        raise HTTPException(404, "This log is no longer in the Driver Station's folder.")
+    if chosen.size > MAX_UPLOAD_BYTES:
+        raise HTTPException(413, "This log is too large. Choose a log smaller than 100 MB.")
+    store = storage(request)
+    session_id = str(uuid4())
+    folder = store.folder(session_id)
+    folder.mkdir(mode=0o700)
+    accepted = False
+    try:
+        digest = hashlib.sha256()
+        size = 0
         try:
-            with (folder / "upload.dsevents.pending").open("rb") as original:
-                driver_station.read_header(original.read(20))
-        except driver_station.NotADriverStationLog as error:
-            raise HTTPException(415, str(error)) from None
-        (folder / "upload.dsevents.pending").replace(store.source_path(session_id, "dsevents"))
-        result = store.accept(
-            session_id=session_id,
-            filename=re.sub(r"\.dsevents$", "", received["name"], flags=re.I),
-            origin="uploaded",
-            size_bytes=received["size_bytes"],
-            sha256=received["sha256"],
-            format="driver_station",
-            files=[received],
+            with (
+                chosen.path.open("rb") as original,
+                (folder / "upload.dsevents.pending").open("xb") as copy,
+            ):
+                # The Driver Station may still be adding to this file. Keep what was listed.
+                while block := original.read(min(1024 * 1024, chosen.size - size)):
+                    size += len(block)
+                    digest.update(block)
+                    copy.write(block)
+        except OSError:
+            raise HTTPException(
+                409,
+                "The Driver Station is still using this log. "
+                "Disconnect from the robot, then try again.",
+            ) from None
+        result = accept_events(
+            store,
+            session_id,
+            {
+                "role": "dsevents",
+                "name": chosen.name,
+                "size_bytes": size,
+                "sha256": digest.hexdigest(),
+            },
         )
         accepted = True
         return result

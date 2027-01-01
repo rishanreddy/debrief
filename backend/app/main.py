@@ -22,7 +22,7 @@ from .routes.ai import router as ai_router
 from .routes.analysis import router as analysis_router
 from .routes.diagnostics import router
 from .routes.headset import router as headset_router
-from .routes.logs import DriverStationUploadLimit
+from .routes.logs import DriverStationUploadLimit, station_router
 from .routes.logs import router as logs_router
 from .routes.model_assets import ModelUploadLimit
 from .routes.model_assets import router as assets_router
@@ -140,6 +140,8 @@ def create_app(
                         *(["worker"] if frozen else ["-m", "backend.app.import_worker"]),
                         "--data-dir",
                         str(app.state.log_storage.directory),
+                        "--models-dir",
+                        str(model_assets),
                         "--parent-pid",
                         str(os.getpid()),
                     ],
@@ -194,6 +196,7 @@ def create_app(
     app.state.model_assets = model_assets
     app.include_router(router)
     app.include_router(logs_router)
+    app.include_router(station_router)
     app.include_router(analysis_router)
     app.include_router(ai_router)
     app.include_router(assets_router)
@@ -259,7 +262,7 @@ def create_app(
                     content={
                         "detail": (
                             "Open robot logs on the computer running Debrief. "
-                            "Pair a headset from More tools to view saved logs on another device."
+                            "Connect a headset from Review in VR to see them on another device."
                         )
                     },
                     headers={"Cache-Control": "no-store", "X-Content-Type-Options": "nosniff"},
@@ -304,7 +307,7 @@ def create_app(
         if (dist / "index.html").is_file():
             return FileResponse(dist / "index.html", headers={"Cache-Control": "no-cache"})
         raise HTTPException(
-            status_code=503, detail="Frontend not built. Run ./run build from the repository root."
+            status_code=503, detail="Frontend not built. Run npm run build --prefix frontend."
         )
 
     return app

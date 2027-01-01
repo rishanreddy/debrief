@@ -185,7 +185,7 @@ test('a saved log finding can be assigned, located, reviewed, exported, and reop
   await openMoreOptions(page);
   const download = page.waitForEvent('download');
   await page.getByRole('link', { name: 'Download report', exact: true }).click();
-  expect((await download).suggestedFilename()).toBe('debrief-report.html');
+  expect((await download).suggestedFilename()).toBe('Debrief - Sample robot log.wpilog.html');
   const url = new URL(page.url());
   const reportId = url.searchParams.get('report');
   const saved: unknown = await (await request.get(`/api/v1/reports/${reportId}`)).json();

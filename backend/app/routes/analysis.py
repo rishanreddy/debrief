@@ -4,8 +4,10 @@ import asyncio
 import html
 import json
 import math
+import re
 import threading
 import time
+from urllib.parse import quote
 from uuid import UUID, uuid4
 
 import numpy as np
@@ -44,15 +46,14 @@ from ..analysis_models import (
     RobotRevision,
     SeriesPoint,
     SignalSeries,
-    TelemetryBinding,
 )
-from ..import_models import LogSignal
+from ..import_models import ReadyImport
 from ..models import MAX_INTEGER
 from ..services import ai_providers, assistant
 from ..services.ai_connections import ConnectionProblem
-from ..services.analysis_storage import AnalysisStorage
+from ..services.analysis_storage import AnalysisStorage, binding_problem
 from ..services.model_identity import model_identity
-from ..services.robot_context import robot_context
+from ..services.robot_context import check_context, robot_context
 from .ai import resolve_default
 from .logs import current, ready, storage
 from .model_assets import model_directory
@@ -85,21 +86,6 @@ def revisions(session_id: UUID, request: Request):
     return repository(request).revisions(str(session_id))
 
 
-def binding_problem(binding: TelemetryBinding, signal: LogSignal) -> str | None:
-    """Why a reading cannot have this meaning, or None when it can."""
-    if binding.meaning in ("connected", "valid", "fault", "brownout") and (
-        signal.data_type != "boolean"
-    ):
-        return "Choose a boolean signal for a status check."
-    if binding.meaning == "voltage" and (
-        signal.data_type not in ("float", "double", "int64")
-        or binding.unit != "V"
-        or binding.threshold is None
-    ):
-        return "A voltage check needs a numeric signal, volts, and a limit."
-    return None
-
-
 @router.post("/sessions/{session_id}/revisions", response_model=RobotRevision, status_code=201)
 def save_revision(session_id: UUID, value: RevisionInput, request: Request):
     logs = storage(request)
@@ -123,45 +109,9 @@ def carry_over(session_id: UUID, value: CarryOverInput, request: Request):
     ready(logs, session_id)
     if value.model_fingerprint != active_model(request, value.model_asset_id).fingerprint:
         raise HTTPException(409, "The robot model changed. Reload it before confirming components.")
-    repo = repository(request)
-    if any(
-        item.model_fingerprint == value.model_fingerprint
-        for item in repo.revisions(str(session_id))
-    ):
-        return None
-    here = {
-        signal.name: signal
-        for signal in logs.signal_page(str(session_id), search="", offset=0, limit=10000).items
-    }
-    for earlier in repo.recent_revisions(excluding=str(session_id)):
-        if earlier.model_fingerprint != value.model_fingerprint:
-            continue
-        kept = []
-        for binding in earlier.bindings:
-            try:
-                before = logs.get_signal(str(earlier.session_id), binding.signal_id)
-            except KeyError:
-                continue
-            # Only an identical name and type counts. A look-alike is never assumed to match.
-            match = here.get(before.name)
-            if match is None or match.data_type != before.data_type:
-                continue
-            moved = binding.model_copy(update={"signal_id": match.id})
-            if binding_problem(moved, match) is None:
-                kept.append(moved)
-        if kept:
-            return repo.save_revision(
-                str(session_id),
-                RevisionInput(
-                    name=earlier.name,
-                    model_fingerprint=earlier.model_fingerprint,
-                    hierarchy_key=earlier.hierarchy_key,
-                    components=earlier.components,
-                    bindings=kept,
-                    model_asset_id=value.model_asset_id,
-                ),
-            )
-    return None
+    return repository(request).carry_over(
+        str(session_id), value.model_fingerprint, value.model_asset_id
+    )
 
 
 @router.post("/sessions/{session_id}/analyses", response_model=AnalysisJob, status_code=202)
@@ -223,12 +173,10 @@ def submit(
                 "The robot model changed. Analyze the log again before confirming this location.",
             )
     # Model candidates are always read by the server, never accepted from a caller.
-    context = None
+    signals = logs.signal_page(str(session_id), search="", offset=0, limit=10000).items
+    directory = model_directory(request, value.model_asset_id)
     if value.connection_id:
-        signals = logs.signal_page(str(session_id), search="", offset=0, limit=10000).items
-        context = robot_context(
-            model_directory(request, value.model_asset_id), signals, value.robot_description
-        )
+        context = robot_context(directory, signals, value.robot_description)
         if context.kind == "placeholder" and current(logs, session_id).origin != "sample":
             context = context.model_copy(
                 update={
@@ -238,8 +186,9 @@ def submit(
                     "The practice robot does not identify parts in your uploaded log.",
                 }
             )
-    elif value.model_asset_id:
-        model_directory(request, value.model_asset_id)
+    else:
+        # A check without AI, as in a pit with no internet, still shows where to start looking.
+        context = check_context(directory, signals)
     value = value.model_copy(update={"model_context": context})
     try:
         return repo.submit(str(session_id), value, idempotency_key)
@@ -511,47 +460,88 @@ def export(report_id: UUID, request: Request, format: str = Query("html", patter
             media_type="application/json",
             headers={"Content-Disposition": 'attachment; filename="debrief-evidence.json"'},
         )
-    escape = html.escape
-    findings = "".join(
-        f"<section><h2>{escape(item.title)}</h2>"
-        f"<p>{escape(item.severity)}; {escape(item.origin)}</p>"
-        f"<p>{escape(item.observation)}</p>"
-        "<h3>Possible explanations</h3><ul>"
-        + "".join(f"<li>{escape(text)}</li>" for text in item.hypotheses)
-        + "</ul><h3>Checks</h3><ol>"
-        + "".join(f"<li>{escape(text)}</li>" for text in item.recommended_checks)
-        + "</ol><h3>Original records</h3><ul>"
-        + "".join(
-            f"<li>Record {ref.ordinal}, {ref.timestamp_us} microseconds, "
-            f"byte {ref.byte_offset}, {escape(ref.signal_name)}: {escape(ref.value)}</li>"
-            for ref in item.evidence
-        )
-        + "</ul></section>"
-        for item in saved.findings
-    )
-    limits = "".join(f"<li>{escape(value)}</li>" for value in saved.coverage.limitations)
-    markup = f"""<!doctype html><html lang="en"><meta charset="utf-8">
-    <meta name="viewport" content="width=device-width"><title>Debrief report</title>
-    <style>body{{font:16px/1.6 system-ui;max-width:850px;margin:40px auto;padding:20px}}
-    section{{border-top:1px solid #999;margin-top:30px}}
-    p,li,code{{overflow-wrap:anywhere}}</style>
-    <h1>Debrief diagnostic report</h1><p>{escape(saved.filename)}</p>
-    <p>{"Synthetic practice data. " if saved.sample_data else ""}
-    Assessment: {escape(saved.assessment)}.
-    Causes require human verification.</p>
-    <p>Source SHA-256: <code>{saved.source_sha256}</code></p>
-    <p>{saved.coverage.checked_records} of {saved.coverage.total_records} readings checked.
-    {saved.coverage.ai_reviewed_records} readings included in AI review.</p>
-    <h2>Coverage limits</h2><ul>{limits}</ul>{findings}</html>"""
+    try:
+        source = current(storage(request), saved.session_id)
+        title = source.summary.title if isinstance(source, ReadyImport) and source.summary else None
+    except HTTPException:
+        title = None
+    repo = repository(request)
+    latest = {item.finding_id: item for item in repo.reviews(str(report_id))}
+    markup = report_page(saved, title, latest)
+    name = re.sub(r"[^\w .()-]", "_", f"{title} - {saved.filename}" if title else saved.filename)
     return HTMLResponse(
         markup,
         headers={
-            "Content-Disposition": 'attachment; filename="debrief-report.html"',
+            "Content-Disposition": (
+                f"attachment; filename*=UTF-8''{quote(f'Debrief - {name}.html')}"
+            ),
             "Content-Security-Policy": (
                 "default-src 'none'; style-src 'unsafe-inline'; base-uri 'none'"
             ),
         },
     )
+
+
+SEVERITY_WORDS = {"critical": "Critical", "warning": "Warning", "info": "Review"}
+DECISIONS = {"confirmed": "Confirmed", "dismissed": "Not a problem", "unresolved": "Unresolved"}
+
+
+def report_page(saved: AnalysisReport, title: str | None, latest: dict[str, FindingReview]) -> str:
+    """One file a teammate can read without Debrief. Everything from the log is escaped."""
+    escape = html.escape
+
+    def listed(values, tag="ul") -> str:
+        return f"<{tag}>" + "".join(f"<li>{escape(value)}</li>" for value in values) + f"</{tag}>"
+
+    def section(number: int, item) -> str:
+        if item.components:
+            where = "Confirmed location: " + ", ".join(part.name for part in item.components)
+        elif item.suggested_parts:
+            where = ", ".join(part.name for part in item.suggested_parts)
+            where += ". A place to start, not a confirmed cause."
+        else:
+            where = item.location_note or "No part was identified."
+        review = latest.get(item.id)
+        decision = ""
+        if review:
+            note = f": {review.note}" if review.note else ""
+            decision = (
+                f"<h3>What the team found</h3><p>{DECISIONS[review.status]}{escape(note)}</p>"
+            )
+        origin = "AI suggestion" if item.origin == "llm" else "Basic check"
+        records = [
+            f"{ref.signal_name} at {ref.timestamp_us / 1_000_000:.3f} s: {ref.value} "
+            f"(record {ref.ordinal}, byte {ref.byte_offset})"
+            for ref in item.evidence
+        ]
+        return (
+            f"<section><h2>{number}. {escape(item.title)}</h2>"
+            f"<p>{SEVERITY_WORDS[item.severity]}, {origin}, "
+            f"{item.start_us / 1_000_000:.1f} s into the log</p>{decision}"
+            f"<h3>Where to look</h3><p>{escape(where)}</p>"
+            f"<h3>What to check</h3>{listed(item.recommended_checks, 'ol')}"
+            f"<h3>What the log recorded</h3><p>{escape(item.observation)}</p>"
+            f"<h3>Possible causes</h3>{listed(item.hypotheses)}"
+            f"<details><summary>Original records</summary>{listed(records)}</details></section>"
+        )
+
+    count = len(saved.findings)
+    coverage = saved.coverage
+    return f"""<!doctype html><html lang="en"><meta charset="utf-8">
+    <meta name="viewport" content="width=device-width"><title>Debrief report</title>
+    <style>body{{font:16px/1.6 system-ui;max-width:850px;margin:40px auto;padding:20px}}
+    section{{border-top:1px solid #999;margin-top:30px}} h3{{margin-bottom:0}}
+    p,ul,ol{{margin-top:4px}} p,li,code{{overflow-wrap:anywhere}}</style>
+    <h1>{escape(title or saved.filename)}</h1>
+    <p>{"Synthetic practice data. " if saved.sample_data else ""}{escape(saved.filename)}.
+    {count} possible {"issue" if count == 1 else "issues"}.
+    Causes require human verification.</p>
+    {"".join(section(number, item) for number, item in enumerate(saved.findings, 1))}
+    <section><h2>About this report</h2>
+    <p>{coverage.checked_records} of {coverage.total_records} readings checked.
+    {coverage.ai_reviewed_records} readings included in AI review.</p>
+    {listed(coverage.limitations)}
+    <p>Source SHA-256: <code>{saved.source_sha256}</code></p></section></html>"""
 
 
 @router.get("/sessions/{session_id}/series", response_model=SignalSeries)

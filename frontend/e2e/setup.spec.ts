@@ -108,6 +108,8 @@ test('first launch guides AI and original CAD setup, resumes after reload, and s
     await page.getByLabel('Choose robot log or CAD files').setInputFiles(resolve(import.meta.dirname, '../../backend/tests/fixtures/ds/2025_08_07 18_25_32 Thu.dsevents'));
     await toRobot(page);
     await expect(page.locator('.selection-chip')).toContainText('Power distribution hub', CAD_LOAD);
+    // The first check places it before AI answers, so wait for the AI report itself.
+    await expect(page.getByRole('heading', { name: 'AI review finished', exact: true })).toBeVisible(CAD_LOAD);
     expect(calls.reviews).toBeGreaterThan(0); expect(calls.errors).toEqual([]);
     const before = calls.reviews; await page.reload();
     await expect(page.locator('.selection-chip')).toContainText('Power distribution hub', CAD_LOAD); expect(calls.reviews).toBe(before);

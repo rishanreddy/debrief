@@ -19,8 +19,8 @@ export function reportMapping({ report, map, nodes, kind, fingerprint }: {
   if (suggested) for (const part of suggestions.values()) {
     const paths = partPaths(part, nodes, kind);
     if (!paths.length) continue;
-    components.push({ id: part.id, name: part.name, subsystem: 'AI-suggested location', description: part.explanation,
-      mapping_note: 'AI suggestion. Confirm the physical association.', cad_paths: kind === 'cad' ? paths : [], placeholder_paths: kind === 'placeholder' ? paths : [] });
+    components.push({ id: part.id, name: part.name, subsystem: 'Suggested location', description: part.explanation,
+      mapping_note: 'Suggested, not confirmed. Check the physical robot.', cad_paths: kind === 'cad' ? paths : [], placeholder_paths: kind === 'placeholder' ? paths : [] });
   }
   return { map: { ...map, components }, confirmed, suggested };
 }

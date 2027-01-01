@@ -82,6 +82,8 @@ class HeadsetReport(ApiModel):
     id: UUID
     session_id: UUID
     filename: str
+    # The match this log recorded, when the field announced one.
+    title: str | None = None
     created_at: datetime
     findings: int
     sample_data: bool

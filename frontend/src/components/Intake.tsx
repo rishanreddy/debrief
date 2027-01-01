@@ -8,7 +8,7 @@ import { Button } from './ui/button';
 import { Empty, EmptyContent, EmptyDescription, EmptyHeader, EmptyTitle } from './ui/empty';
 
 /** First screen: drop the log, and Debrief does the rest. AI and the robot model are set up once, in Settings. */
-export function Intake({ intake, dragging }: { intake: IntakeControls; dragging: boolean }) {
+export function Intake({ intake, dragging, secondary = false }: { intake: IntakeControls; dragging: boolean; /** Something above already is the main action. */ secondary?: boolean }) {
   const ai = useAIDefault();
   const [, setParameters] = useSearchParams();
   function openSettings(section: 'ai' | 'robot') { setParameters(previous => { const next = new URLSearchParams(previous); next.set('view', 'settings'); next.set('section', section); return next; }); }
@@ -19,7 +19,7 @@ export function Intake({ intake, dragging }: { intake: IntakeControls; dragging:
         <EmptyDescription>{dragging ? 'Drop your files here to open them.' : intake.asset
           ? `A Driver Station .dsevents file or a WPILOG, up to 100\u00a0MB. Findings are shown on ${intake.asset.name}.`
           : 'A Driver Station .dsevents file or a WPILOG, up to 100\u00a0MB.'}</EmptyDescription></EmptyHeader>
-        <EmptyContent><div className="log-actions"><Button size="lg" disabled={intake.busy} onClick={() => intake.files.current?.click()}><FolderOpen data-icon="inline-start" />Choose a log</Button>
+        <EmptyContent><div className="log-actions"><Button size="lg" variant={secondary ? 'outline' : 'default'} disabled={intake.busy} onClick={() => intake.files.current?.click()}><FolderOpen data-icon="inline-start" />Choose a log</Button>
           <Button size="lg" variant="outline" disabled={intake.busy} onClick={intake.sample}>Try a sample log</Button></div></EmptyContent></Empty>
     </section>
     {ai.error ? <ErrorNotice error={ai.error} title="AI settings could not be loaded" onRetry={() => { void ai.refetch(); }} />

@@ -303,9 +303,12 @@ def test_an_issue_the_ai_did_not_place_is_placed_by_name_and_labeled_as_such(cli
     assert [part["name"] for part in finding["suggested_parts"]] == ["Power Distribution Hub (PDH)"]
     assert finding["suggested_parts"][0]["confidence"] == "uncertain"
     assert "matched a location by name" in " ".join(finding["limitations"])
-    # Without AI nothing is placed, so a name match never appears as an AI result.
+    # A check without AI places it the same way, and never as an AI result.
     plain, _ = analyze(client, source["id"], {"model_asset_id": asset["id"]}, key="no-ai")
-    assert all(item["suggested_parts"] == [] for item in plain["findings"])
+    finding = next(item for item in plain["findings"] if item["category"] == "driver_station_can")
+    assert [part["name"] for part in finding["suggested_parts"]] == ["Power Distribution Hub (PDH)"]
+    assert finding["suggested_parts"][0]["confidence"] == "uncertain"
+    assert not any("AI" in text for text in finding["limitations"])
 
 
 def test_one_issue_ai_finds_in_every_section_is_one_card_at_its_places(client, monkeypatch):

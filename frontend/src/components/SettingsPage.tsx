@@ -36,8 +36,8 @@ function AppearancePanel() {
 
 function HelpPanel() {
   const steps = [
-    ['Check a log', 'Choose the .dsevents file from the Driver Station, or a .wpilog from WPILib or AdvantageKit. Debrief lists each possible problem and what the log recorded.'],
-    ['Find it on the robot', 'Each problem is shown on your robot’s own 3D model, with what to check. AI suggests the part from the log, so confirm it on the real robot.'],
+    ['Check a log', 'On the Driver Station computer, new match logs are listed for you. Anywhere else, choose the .dsevents file, or a .wpilog from WPILib or AdvantageKit. Debrief lists each possible problem and what the log recorded.'],
+    ['Find it on the robot', 'Each problem is shown on your robot’s own 3D model, with what to check. The part is suggested from the log, so confirm it on the real robot.'],
     ['Review in VR', 'Pair a Meta Quest headset to walk around the robot with your team and read the same findings.'],
   ] as const;
   return <div className="flex flex-col gap-6">

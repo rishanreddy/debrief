@@ -17,5 +17,7 @@ def isolated_log_storage(tmp_path: Path, monkeypatch):
     monkeypatch.setenv("DEBRIEF_IMPORT_WORKER", "0")
     # A developer's own Ollama must never change what a test connects to.
     monkeypatch.setenv("DEBRIEF_DETECT_LOCAL_AI", "0")
+    # A test never lists the logs of a real Driver Station on this computer.
+    monkeypatch.setenv("DEBRIEF_DS_LOGS", "")
     # Nor may an installed OpenCode: tests that need one point this at a stand-in program.
     monkeypatch.setenv("DEBRIEF_OPENCODE_BINARY", str(tmp_path / "no-opencode"))

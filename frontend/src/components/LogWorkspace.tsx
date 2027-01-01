@@ -4,7 +4,7 @@ import { z } from 'zod';
 import { useInfiniteQuery, useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { ArrowLeft, Check, CircleAlert, FileText, FlaskConical, History, Info, Lock, LoaderCircle, Trash2, TriangleAlert, Upload } from 'lucide-react';
 import { logsApi } from '../services/logs';
-import { logTime, signalLabel, type LogImport, type LogSignal, type ReadyImport } from '../types/logs';
+import { logTime, logTitle, resultLabel, signalLabel, startedAt, type LogImport, type LogSignal, type ReadyImport } from '../types/logs';
 import { Alert, AlertDescription, AlertTitle } from './ui/alert';
 import { Button } from './ui/button';
 import { Input } from './ui/input';
@@ -14,6 +14,7 @@ import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '.
 import { LogAnalysis } from './LogAnalysis';
 import { OptionSection } from './MoreOptions';
 import { Intake } from './Intake';
+import { StationLogs, useStationLogs } from './StationLogs';
 import { ErrorNotice } from './ErrorNotice';
 import { SignalTrend } from './SignalTrend';
 import { clearReportDrafts } from '../hooks/useReportDrafts';
@@ -152,11 +153,11 @@ function SavedLog({ source, intake, onRemoved, onBack }: { source: LogImport; in
     <header className="report-header">
       <Button variant="ghost" size="icon" className="report-back" aria-label="All saved logs" title="All saved logs" onClick={onBack}><ArrowLeft /></Button>
       <div className="report-heading">
-        <h1>{source.filename}</h1>
+        <h1>{logTitle(source)}</h1>
         {(source.status === 'ready' || source.status === 'partial') && <p className="report-facts">
           <span className="log-ready" role="status" data-kind={source.origin === 'sample' ? 'sample' : 'saved'}>{source.origin === 'sample' ? <FlaskConical aria-hidden="true" /> : <Check aria-hidden="true" />}<span>{source.origin === 'sample' ? 'Sample log, for practice' : 'Your log is saved'}</span></span>
           {source.format === 'driver_station' && [
-            source.summary?.title, source.started_at ? new Date(source.started_at).toLocaleString(undefined, { dateStyle: 'medium', timeStyle: 'short' }) : null,
+            source.started_at ? new Date(source.started_at).toLocaleString(undefined, { dateStyle: 'medium', timeStyle: 'short' }) : null, source.summary?.title ? source.filename : null,
             source.summary?.duration_seconds != null ? `${source.summary.duration_seconds.toLocaleString()} s recorded` : 'Event log',
           ].filter(Boolean).map(fact => <span key={fact}>{fact}</span>)}
         </p>}
@@ -174,6 +175,14 @@ function SavedLog({ source, intake, onRemoved, onBack }: { source: LogImport; in
 
 const STATUS = { ready: 'Ready to inspect', partial: 'Opened with some unreadable data', failed: 'Could not open', cancelled: 'Cancelled', queued: 'Opening...', processing: 'Opening...' } as const;
 
+/** When the log was recorded and what its check found. A log with no check yet says where it stands. */
+function savedFacts(source: LogImport): string {
+  const ready = source.status === 'ready' || source.status === 'partial' ? source : null;
+  const when = source.origin === 'sample' ? 'Practice data' : ready?.started_at ? startedAt(ready.started_at) : `Added ${new Date(source.created_at).toLocaleDateString()}`;
+  return [when, ready?.summary?.title ? source.filename : null, ready?.result ? resultLabel(ready.result) : STATUS[source.status],
+    ready?.result && source.status === 'partial' ? 'some data could not be read' : null].filter(Boolean).join(' · ');
+}
+
 /** One saved log: open it, or delete it with its results after a confirmation. */
 function SavedLogRow({ source, onOpen }: { source: LogImport; onOpen: () => void }) {
   const queryClient = useQueryClient();
@@ -187,12 +196,12 @@ function SavedLogRow({ source, onOpen }: { source: LogImport; onOpen: () => void
   } });
   const titleId = `saved-log-${source.id}`;
   return <li className="log-history-row">
-    <button type="button" className="log-history-item" onClick={onOpen}><FileText aria-hidden="true" /><span id={titleId}>{source.filename}
-      <small>{source.origin === 'sample' ? 'Practice data' : new Date(source.created_at).toLocaleDateString()} · {STATUS[source.status]}</small></span></button>
+    <button type="button" className="log-history-item" onClick={onOpen}><FileText aria-hidden="true" /><span id={titleId}>{logTitle(source)}
+      <small>{savedFacts(source)}</small></span></button>
     <AlertDialog open={confirm} onOpenChange={setConfirm}>
       <AlertDialogTrigger asChild><Button variant="ghost" size="icon" className="log-history-delete" aria-label="Delete" aria-describedby={titleId}
         title={busy ? 'Wait for the log to open, or cancel it, before deleting it.' : 'Delete this log and its results'} disabled={busy || remove.isPending}><Trash2 /></Button></AlertDialogTrigger>
-      <AlertDialogContent><AlertDialogHeader><AlertDialogTitle>Delete {source.filename}?</AlertDialogTitle>
+      <AlertDialogContent><AlertDialogHeader><AlertDialogTitle>Delete {logTitle(source)}?</AlertDialogTitle>
         <AlertDialogDescription>Debrief removes this log, its saved results, assignments, and review notes from this computer. Your original file stays where you chose it. This cannot be undone.</AlertDialogDescription></AlertDialogHeader>
         <AlertDialogFooter><AlertDialogCancel>Keep log</AlertDialogCancel><AlertDialogAction variant="destructive" onClick={() => remove.mutate()}>Delete log and results</AlertDialogAction></AlertDialogFooter>
       </AlertDialogContent>
@@ -201,13 +210,19 @@ function SavedLogRow({ source, onOpen }: { source: LogImport; onOpen: () => void
   </li>;
 }
 
+/** A log that is still opening, or opened moments ago and is having its first check. */
+function isSettling(item: LogImport): boolean {
+  if (item.status === 'queued' || item.status === 'processing') return true;
+  return (item.status === 'ready' || item.status === 'partial') && !item.result && Date.now() - Date.parse(item.created_at) < 60_000;
+}
+
 export function LogWorkspace() {
   const [parameters, setParameters] = useSearchParams();
   const parsedId = z.uuid().safeParse(parameters.get('log'));
   const selectedId = parsedId.success ? parsedId.data : null;
   const recent = useInfiniteQuery({ queryKey: ['saved-logs'], initialPageParam: 0,
     queryFn: ({ pageParam, signal }) => logsApi.list(pageParam, signal), getNextPageParam: last => last.next_offset ?? undefined,
-    refetchInterval: query => query.state.data?.pages.some(page => page.items.some(item => item.status === 'queued' || item.status === 'processing')) ? 1500 : false });
+    refetchInterval: query => query.state.data?.pages.some(page => page.items.some(isSettling)) ? 1500 : false });
   const selected = useQuery({ queryKey: ['saved-log', selectedId], enabled: selectedId !== null,
     queryFn: ({ signal }) => { if (selectedId === null) throw new Error('Choose a saved log.'); return logsApi.get(selectedId, signal); },
     refetchInterval: query => query.state.data?.status === 'queued' || query.state.data?.status === 'processing' ? 1500 : false });
@@ -221,6 +236,7 @@ export function LogWorkspace() {
     });
   }
   const intake = useIntake(choose);
+  const station = useStationLogs(selectedId === null);
   const ai = useAIDefault();
   const connection = ai.data?.state === 'ready' ? ai.data.connection : null;
   // The whole page accepts a drop, so a log or CAD can be added from any screen.
@@ -253,7 +269,8 @@ export function LogWorkspace() {
       {selected.isPending && <p role="status">Opening the saved log...</p>}
       {selected.data && <SavedLog key={selected.data.id} source={selected.data} intake={intake} onRemoved={() => choose(null)} onBack={() => choose(null)} />}
     </> : <>
-      <Intake intake={intake} dragging={drop.dragging} />
+      <StationLogs logs={station} intake={intake} />
+      <Intake intake={intake} dragging={drop.dragging} secondary={station.items.length > 0} />
       {recent.isPending && <p className="log-hint" role="status">Looking for saved logs...</p>}
       {history.length > 0 && <section className="log-history" aria-labelledby="saved-logs-title">
         <h2 id="saved-logs-title"><History aria-hidden="true" />Saved logs</h2>

@@ -29,7 +29,7 @@ export const headsetIdentitySchema = z.object({
 }) satisfies z.ZodType<components['schemas']['HeadsetIdentity']>;
 
 export const headsetReportSchema = z.object({
-  id: z.uuid(), session_id: z.uuid(), filename: z.string(), created_at: z.iso.datetime({ offset: true }),
+  id: z.uuid(), session_id: z.uuid(), filename: z.string(), title: z.string().nullable().default(null), created_at: z.iso.datetime({ offset: true }),
   findings: z.number().int().nonnegative(), sample_data: z.boolean(), model_asset_id: z.uuid().nullable(),
   dismissed_findings: z.array(z.string()),
 }) satisfies z.ZodType<components['schemas']['HeadsetReport']>;
