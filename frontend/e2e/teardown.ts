@@ -11,4 +11,8 @@ export default async function teardown(): Promise<void> {
   if (logs && dirname(logs) === tmpdir() && basename(logs).startsWith('debrief-log-acceptance-')) {
     await rm(logs, { recursive: true, force: true });
   }
+  const station = process.env.DEBRIEF_E2E_DS_LOGS;
+  if (station && dirname(station) === tmpdir() && basename(station).startsWith('debrief-ds-logs-')) {
+    await rm(station, { recursive: true, force: true });
+  }
 }

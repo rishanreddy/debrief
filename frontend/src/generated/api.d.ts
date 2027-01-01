@@ -300,6 +300,46 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/station-logs": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Station Logs
+         * @description New logs in the Driver Station's folder on this computer, newest first.
+         */
+        get: operations["station_logs_api_v1_station_logs_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/station-logs/open": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Open Station Log
+         * @description Copy one listed log into Debrief. Only a name the folder itself lists is ever opened.
+         */
+        post: operations["open_station_log_api_v1_station_logs_open_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/robot-model": {
         parameters: {
             query?: never;
@@ -1497,6 +1537,11 @@ export interface components {
              * @default 0
              */
             ai_rejected_proposals: number;
+            /**
+             * Read In Full
+             * @default false
+             */
+            read_in_full: boolean;
             /** Limitations */
             limitations: string[];
         };
@@ -1686,6 +1731,8 @@ export interface components {
             session_id: string;
             /** Filename */
             filename: string;
+            /** Title */
+            title?: string | null;
             /**
              * Created At
              * Format: date-time
@@ -1807,6 +1854,18 @@ export interface components {
             byte_length: number;
             /** Metadata */
             metadata: string;
+        };
+        /**
+         * LogResult
+         * @description What the newest check of a log found, without the issues a person set aside.
+         */
+        LogResult: {
+            /** Issues */
+            issues: number;
+            /** Critical */
+            critical: number;
+            /** Conclusive */
+            conclusive: boolean;
         };
         /** LogSignal */
         LogSignal: {
@@ -2284,6 +2343,7 @@ export interface components {
             /** Started At */
             started_at?: string | null;
             summary?: components["schemas"]["LogSummary"] | null;
+            result?: components["schemas"]["LogResult"] | null;
         };
         /** RealFinding */
         RealFinding: {
@@ -2516,6 +2576,32 @@ export interface components {
             byte_offset: number;
             /** Byte Length */
             byte_length: number;
+        };
+        /**
+         * StationLog
+         * @description A log in the Driver Station's own folder that Debrief has not opened yet.
+         */
+        StationLog: {
+            /** Name */
+            name: string;
+            /** Started At */
+            started_at: string | null;
+            /** Title */
+            title: string | null;
+            /** Size Bytes */
+            size_bytes: number;
+        };
+        /** StationLogChoice */
+        StationLogChoice: {
+            /** Name */
+            name: string;
+        };
+        /** StationLogs */
+        StationLogs: {
+            /** Items */
+            items: components["schemas"]["StationLog"][];
+            /** More */
+            more: boolean;
         };
         /** SuggestedPart */
         SuggestedPart: {
@@ -3134,6 +3220,70 @@ export interface operations {
                 };
                 content: {
                     "application/json": unknown;
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    station_logs_api_v1_station_logs_get: {
+        parameters: {
+            query?: {
+                limit?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["StationLogs"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    open_station_log_api_v1_station_logs_open_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["StationLogChoice"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            202: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PendingImport"] | components["schemas"]["ReadyImport"] | components["schemas"]["FailedImport"] | components["schemas"]["CancelledImport"];
                 };
             };
             /** @description Validation Error */

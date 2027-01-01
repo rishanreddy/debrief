@@ -159,7 +159,7 @@ def test_production_serving_and_asset_errors(tmp_path: Path):
 def test_frontend_not_built_has_clear_error(client: TestClient):
     response = client.get("/")
     assert response.status_code == 503
-    assert "./run build" in response.json()["detail"]
+    assert "npm run build" in response.json()["detail"]
 
 
 def test_empty_optional_asset_paths_use_defaults_not_working_directory(tmp_path: Path, monkeypatch):

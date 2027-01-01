@@ -48,6 +48,15 @@ class PendingImport(ImportBase):
     status: Literal["queued", "processing"]
 
 
+class LogResult(ApiModel):
+    """What the newest check of a log found, without the issues a person set aside."""
+
+    issues: int
+    critical: int
+    # Finding nothing means something only when the check could read everything it needed.
+    conclusive: bool
+
+
 class ReadyImport(ImportBase):
     status: Literal["ready", "partial"]
     sample_count: int
@@ -57,6 +66,8 @@ class ReadyImport(ImportBase):
     warnings: list[str]
     started_at: str | None = None
     summary: LogSummary | None = None
+    # Filled in for the saved-log list only. None until a check has finished.
+    result: LogResult | None = None
 
 
 class FailedImport(ImportBase):
@@ -76,6 +87,24 @@ LogImport = Annotated[
 class ImportPage(ApiModel):
     items: list[LogImport]
     next_offset: int | None
+
+
+class StationLog(ApiModel):
+    """A log in the Driver Station's own folder that Debrief has not opened yet."""
+
+    name: str
+    started_at: str | None
+    title: str | None
+    size_bytes: int
+
+
+class StationLogs(ApiModel):
+    items: list[StationLog]
+    more: bool
+
+
+class StationLogChoice(ApiModel):
+    name: str = Field(min_length=1, max_length=200)
 
 
 class LogSignal(ApiModel):

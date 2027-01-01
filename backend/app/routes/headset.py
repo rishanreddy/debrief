@@ -21,6 +21,7 @@ from ..headset_models import (
 from ..services.headset import PAIRED_DAYS, Headset, HeadsetUnavailable, PairingRefused
 from ..services.headset_gate import ADMITTED, COOKIE, DOOR
 from ..services.headset_usb import UsbUnavailable
+from ..services.log_storage import LogStorage
 from ..services.model_uploads import current_asset
 from .analysis import report_value
 
@@ -162,6 +163,14 @@ def sign_out(request: Request, response: Response):
     response.delete_cookie(COOKIE, path="/", secure=secure, httponly=True, samesite="strict")
 
 
+def log_title(logs: LogStorage, session_id: str) -> str | None:
+    try:
+        summary = getattr(logs.get(session_id), "summary", None)
+    except KeyError:
+        return None
+    return summary.title if summary else None
+
+
 @router.get("/reports", response_model=list[HeadsetReport])
 def reports(request: Request):
     # A report made without a chosen CAD opens the CAD in use now, as the computer's page does.
@@ -175,6 +184,7 @@ def reports(request: Request):
                 id=item.id,
                 session_id=item.session_id,
                 filename=item.filename,
+                title=log_title(storage.logs, str(item.session_id)),
                 created_at=item.created_at,
                 findings=len(item.findings) - len(dismissed),
                 sample_data=item.sample_data,

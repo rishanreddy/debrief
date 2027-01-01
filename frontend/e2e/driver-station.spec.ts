@@ -81,8 +81,8 @@ test('a telemetry file alone is explained, an event file alone works, and the fl
   await expect(page.getByRole('alert')).toContainText('.dsevents file only');
   await page.getByLabel('Choose robot log or CAD files').setInputFiles(fixture(MATCH, 'dsevents'));
   await toRobot(page);
-  await expect(page.getByRole('heading', { name: MATCH, exact: true })).toBeVisible();
-  await expect(page.getByText(/Qualification match 2/)).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'Qualification match 2', exact: true })).toBeVisible();
+  await expect(page.getByRole('region', { name: 'Saved robot log', exact: true })).toContainText(MATCH);
   await expect(page.getByText('Events only. Battery voltage readings are not in this file. Brownouts are counted from Driver Station messages.', { exact: true })).toBeVisible();
   await expect(page.getByText('Your log is saved', { exact: true })).toBeVisible();
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
@@ -129,6 +129,8 @@ test('real Driver Station messages reach the AI adapter and a cited CAD suggesti
     await page.getByLabel('Choose robot log or CAD files').setInputFiles(fixture(CAN, 'dsevents'));
     await toRobot(page);
     await expect(page.getByRole('heading', { name: 'CAN communication reports need attention', exact: true })).toBeVisible({ timeout: 45_000 });
+    // The first check places it by itself. What matters here is the place AI gave, with its reason.
+    await expect(page.getByRole('heading', { name: 'AI review finished', exact: true })).toBeVisible(CAD_LOAD);
     await expect(page.locator('.selection-chip')).toContainText('Power distribution hub', CAD_LOAD);
     await expect(page.locator('.part-selection-bar')).toContainText('Suggested location');
     await expect(page.getByRole('radio', { name: 'Part only', exact: true })).toBeVisible();
@@ -143,7 +145,8 @@ test('real Driver Station messages reach the AI adapter and a cited CAD suggesti
     const sessions = importPageSchema.parse(await (await request.get('/api/v1/sessions')).json());
     const source = sessions.items[0]; if (!source) throw new Error('No session');
     const reports = z.array(analysisReportSchema).parse(await (await request.get(`/api/v1/sessions/${source.id}/reports`)).json());
-    expect(reports.some(report => report.findings.some(finding => finding.origin === 'rule' && finding.suggested_parts.length))).toBe(true);
+    expect(reports.some(report => report.provenance.model_id === 'ds-acceptance' && report.findings.some(finding => finding.origin === 'rule'
+      && finding.suggested_parts.some(part => part.explanation.includes('The recorded stack calls power distribution'))))).toBe(true);
     expect(state.calls).toBeGreaterThan(0); expect(state.calls).toBeLessThanOrEqual(4); expect(state.errors).toEqual([]);
     const before = state.calls; await page.reload(); await expect(page.locator('.selection-chip')).toContainText('Power distribution hub', CAD_LOAD); expect(state.calls).toBe(before);
     await request.post(`/api/v1/ai/connections/${connection.id}/disconnect`, { data: {} });

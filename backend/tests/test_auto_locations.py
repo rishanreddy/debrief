@@ -204,6 +204,9 @@ def test_an_issue_no_part_names_starts_where_teams_usually_check(title, category
 
 def test_an_issue_with_no_place_on_this_robot_says_why():
     assert "driver station" in location_note(titled("Requested joystick button unavailable"), ROBOT)
+    assert "No color sensor was recognized" in location_note(
+        titled("The color sensor did not respond"), []
+    )
     assert "No roboRIO was recognized" in location_note(
         titled("Robot log storage is running low"), ROBOT
     )

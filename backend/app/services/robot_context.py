@@ -527,6 +527,13 @@ def prepare(models: Path, fingerprint: str) -> CadInventory | None:
         marker.unlink(missing_ok=True)
 
 
+def check_context(models: Path, signals: list[LogSignal]) -> ModelContext | None:
+    """The team CAD a check without AI can point at. The practice robot is never one. A readable
+    CAD with no named parts still counts, so a report says which robot it was checked against."""
+    context = robot_context(models, signals)
+    return context if context.kind == "cad" and (context.parts or not context.limitation) else None
+
+
 def robot_context(models: Path, signals: list[LogSignal], description: str = "") -> ModelContext:
     identity = model_identity(models)
     candidates: list[ModelPart] = []

@@ -54,6 +54,9 @@
 .log-history-item > svg { flex: none; width: 18px; height: 18px; color: var(--muted-foreground); }
 .log-history-item > span { min-width: 0; overflow-wrap: anywhere; font-weight: 500; }
 .log-history-item small { display: block; margin-block-start: 2px; font-size: 0.8125rem; font-weight: 400; line-height: 1.5; color: var(--muted-foreground); }
+.station-log { flex: 1; min-width: 0; padding: 12px 10px; }
+.station-log > span { overflow-wrap: anywhere; font-weight: 500; }
+.station-log small { display: block; margin-block-start: 2px; font-size: 0.8125rem; font-weight: 400; line-height: 1.5; color: var(--muted-foreground); }
 .log-history-item:hover { background: var(--muted); }
 .log-history-delete { flex: none; color: var(--muted-foreground); }
 .log-history-delete:hover:not(:disabled) { color: var(--destructive); background: var(--destructive-soft); }

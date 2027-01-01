@@ -20,6 +20,13 @@ const SEVERITY = {
   info: { label: 'Review', variant: 'secondary', Icon: Info },
 } as const;
 
+/** A Driver Station event log never holds every reading, so its checks are always "incomplete". When all of
+ * it was read and nothing was wrong, that is a clean result for this kind of file, not a failed check. */
+function isClean(report: AnalysisReport): boolean {
+  const { read_in_full: whole, ai_completed_chunks: done, ai_total_chunks: planned, ai_rejected_proposals: rejected } = report.coverage;
+  return whole && report.provenance.parser_version.startsWith('driver-station') && done === planned && !rejected;
+}
+
 /** How much of the log was read, what limits the review, and the downloads. */
 export function CoverageDetails({ report }: { report: AnalysisReport }) {
   return <>
@@ -53,6 +60,7 @@ export function ReportView({ ask, report, onSelect, selectedId, showCoverage = t
     void client.invalidateQueries({ queryKey: ['reviews', report.id] });
   } });
   const active = report.findings.find(item => item.id === (selectedId ?? parameters.get('finding'))) ?? report.findings[0];
+  const clean = isClean(report);
   const activeIndex = report.findings.findIndex(item => item.id === active?.id);
   const severity = active ? SEVERITY[active.severity] : null;
   const SeverityIcon = severity?.Icon;
@@ -72,9 +80,9 @@ export function ReportView({ ask, report, onSelect, selectedId, showCoverage = t
     if (active) review.mutate({ findingId: active.id, status, note });
   }
   return <section className="report-view" aria-label="Saved diagnostic report">
-    <div className="log-section-heading"><h2>{report.findings.length ? `${report.findings.length} possible ${report.findings.length === 1 ? 'issue' : 'issues'}` : timeFiltered ? 'No findings at this time' : report.assessment === 'incomplete' ? 'More information is needed' : 'No issues found in the checked data'}</h2>
+    <div className="log-section-heading"><h2>{report.findings.length ? `${report.findings.length} possible ${report.findings.length === 1 ? 'issue' : 'issues'}` : timeFiltered ? 'No findings at this time' : report.assessment !== 'incomplete' ? 'No issues found in the checked data' : clean ? 'No problems found in this log' : 'More information is needed'}</h2>
       {report.sample_data && <div className="log-actions"><Badge variant="secondary">Practice data</Badge></div>}</div>
-    {report.assessment === 'incomplete' && <p className="log-hint" role="status">Some checks are incomplete. Missing data may hide other issues.</p>}
+    {report.assessment === 'incomplete' && <p className="log-hint" role="status">{clean ? 'Everything in this log was read. A problem that wrote nothing to it would not show here.' : 'Some checks are incomplete. Missing data may hide other issues.'}</p>}
     <div className="report-body">{(report.findings.length > 0 || aside.length > 0) && <FindingsList findings={report.findings} selectedId={active?.id} onSelect={select} aside={aside} onRestore={onRestore} />}
     {active && <article className="real-finding-detail" aria-label="Selected finding">
       <div className="finding-head"><Balloon number={activeIndex + 1} severity={active.severity} selected />
@@ -126,7 +134,7 @@ export function ReportView({ ask, report, onSelect, selectedId, showCoverage = t
       </div></details>
       {review.error && <ErrorNotice error={review.error} />}
     </article>}</div>
-    {!active && <Alert><AlertTitle>{timeFiltered ? 'Try another time in the log' : report.assessment === 'incomplete' ? 'Continue with the recorded data' : 'Keep checking the robot'}</AlertTitle><AlertDescription>{timeFiltered ? 'Move the time control or choose Show all times to return to the complete finding list.' : 'Explore the recorded data under More options, or add an optional AI review. A log can only describe what was recorded.'}</AlertDescription></Alert>}
+    {!active && <Alert><AlertTitle>{timeFiltered ? 'Try another time in the log' : report.assessment === 'incomplete' && !clean ? 'Continue with the recorded data' : 'Keep checking the robot'}</AlertTitle><AlertDescription>{timeFiltered ? 'Move the time control or choose Show all times to return to the complete finding list.' : 'Explore the recorded data under More options, or add an optional AI review. A log can only describe what was recorded.'}</AlertDescription></Alert>}
     {showCoverage && <details className="log-file-details"><summary>Review coverage and report details</summary><CoverageDetails report={report} /></details>}
     {record !== null && <SourceDialog sessionId={report.session_id} ordinal={record} returnFocus={() => trigger.current?.focus()} onClose={() => setRecord(null)} />}
   </section>;

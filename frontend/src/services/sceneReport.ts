@@ -17,7 +17,7 @@ export function sceneReport(report: AnalysisReport, mappingsCurrent: boolean, at
         ? finding.components.map(component => ({ ...base, id: `${finding.id}::${component.id}`, component_id: component.id }))
         : suggestionsCurrent && finding.suggested_parts.length > 0
           ? finding.suggested_parts.map(part => ({ ...base, id: `${finding.id}::${part.id}`, component_id: part.id, severity: 'info',
-            title: `Possible location: ${finding.title}`, description: `AI-suggested location. Not confirmed.\n\n${part.explanation}\n\n${base.description}` }))
+            title: `Possible location: ${finding.title}`, description: `Suggested location. Not confirmed.\n\n${part.explanation}\n\n${base.description}` }))
           : [{ ...base, component_id: null }];
     }),
   };

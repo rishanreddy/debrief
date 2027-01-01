@@ -16,8 +16,37 @@ from ..analysis_models import (
     ReviewInput,
     RevisionInput,
     RobotRevision,
+    TelemetryBinding,
 )
+from ..import_models import LogResult, LogSignal
 from .log_storage import LogStorage
+
+
+def conclusive(report: AnalysisReport) -> bool:
+    """A Driver Station log never holds every reading, so its checks always have limits. Reading
+    all of it and finding nothing is still a real result for that kind of file."""
+    coverage = report.coverage
+    return report.assessment != "incomplete" or (
+        report.provenance.parser_version.startswith("driver-station")
+        and coverage.read_in_full
+        and coverage.ai_completed_chunks == coverage.ai_total_chunks
+        and not coverage.ai_rejected_proposals
+    )
+
+
+def binding_problem(binding: TelemetryBinding, signal: LogSignal) -> str | None:
+    """Why a reading cannot have this meaning, or None when it can."""
+    if binding.meaning in ("connected", "valid", "fault", "brownout") and (
+        signal.data_type != "boolean"
+    ):
+        return "Choose a boolean signal for a status check."
+    if binding.meaning == "voltage" and (
+        signal.data_type not in ("float", "double", "int64")
+        or binding.unit != "V"
+        or binding.threshold is None
+    ):
+        return "A voltage check needs a numeric signal, volts, and a limit."
+    return None
 
 
 class AnalysisStorage:
@@ -103,6 +132,46 @@ class AnalysisStorage:
                 .limit(limit)
             )
             return [RobotRevision.model_validate(row) for row in rows]
+
+    def carry_over(
+        self, session_id: str, fingerprint: str, asset_id: UUID | None
+    ) -> RobotRevision | None:
+        """Reuse what the team already confirmed for this robot model, matching signals by name."""
+        if any(item.model_fingerprint == fingerprint for item in self.revisions(session_id)):
+            return None
+        here = {
+            signal.name: signal
+            for signal in self.logs.signal_page(session_id, search="", offset=0, limit=10000).items
+        }
+        for earlier in self.recent_revisions(excluding=session_id):
+            if earlier.model_fingerprint != fingerprint:
+                continue
+            kept = []
+            for binding in earlier.bindings:
+                try:
+                    before = self.logs.get_signal(str(earlier.session_id), binding.signal_id)
+                except KeyError:
+                    continue
+                # Only an identical name and type counts. A look-alike is never assumed to match.
+                match = here.get(before.name)
+                if match is None or match.data_type != before.data_type:
+                    continue
+                moved = binding.model_copy(update={"signal_id": match.id})
+                if binding_problem(moved, match) is None:
+                    kept.append(moved)
+            if kept:
+                return self.save_revision(
+                    session_id,
+                    RevisionInput(
+                        name=earlier.name,
+                        model_fingerprint=earlier.model_fingerprint,
+                        hierarchy_key=earlier.hierarchy_key,
+                        components=earlier.components,
+                        bindings=kept,
+                        model_asset_id=asset_id,
+                    ),
+                )
+        return None
 
     @staticmethod
     def job_model(row) -> AnalysisJob:
@@ -292,6 +361,28 @@ class AnalysisStorage:
                 .limit(50)
             )
             return [AnalysisReport.model_validate(row) for row in rows]
+
+    def results(self, session_ids: list[str]) -> dict[str, LogResult]:
+        """What the newest report of each log found, leaving out issues a person set aside."""
+        table = self.tables["analysis_reports"]
+        with self.engine.connect() as connection:
+            rows = connection.execute(
+                sa.select(table.c.session_id, table.c.id)
+                .where(table.c.session_id.in_(session_ids))
+                .order_by(table.c.created_at)
+            )
+            newest = {session_id: report_id for session_id, report_id in rows}
+        found = {}
+        for session_id, report_id in newest.items():
+            aside = set(self.dismissed(report_id))
+            report = AnalysisReport.model_validate(self.data("analysis_reports", report_id))
+            kept = [item for item in report.findings if item.id not in aside]
+            found[session_id] = LogResult(
+                issues=len(kept),
+                critical=sum(item.severity == "critical" for item in kept),
+                conclusive=conclusive(report),
+            )
+        return found
 
     def recent_reports(self, limit: int) -> list[AnalysisReport]:
         table = self.tables["analysis_reports"]

@@ -406,14 +406,17 @@ def location_note(finding: RealFinding, parts) -> str | None:
     text = f"{finding.title} {finding.category}"
     if OFF_ROBOT.search(text):
         return "Driver controls are on the driver station, not on the robot."
+    absent = (
+        "was recognized among this report's CAD candidates. If it is present, use Assign to a part "
+        "to confirm its location. This finding remains available without a location."
+    )
+    if WHERE_TO_LOOK[0][0].search(text):
+        # Reached only when neither the sensor nor the controller it plugs into was found.
+        return f"No color sensor {absent}"
     if WHERE_TO_LOOK[-1][0].search(text) and not any(
         CONTROLLER.search(f"{p.name} {p.role or ''}") for p in parts
     ):
-        return (
-            "Robot code runs on the roboRIO. No roboRIO was recognized among this report's "
-            "CAD candidates. If it is present, use Assign to a part to confirm its location. "
-            "This finding remains available without a location."
-        )
+        return f"Robot code runs on the roboRIO. No roboRIO {absent}"
     return None
 
 
@@ -994,16 +997,17 @@ def process_analysis(
             storage.share_progress(session_id, identity, shared([*rules.findings, *ai_findings]))
             storage.update_job(identity, completed_chunks=ai_chunks, total_chunks=len(planned))
         if request.model_context and request.model_context.kind == "cad":
-            # Every issue should show where to start on the robot. When AI placed one nowhere, a
-            # clear name match comes first, then the usual place to check for that kind of issue.
+            # Every issue should show where to start on the robot, with or without AI. When nothing
+            # placed one yet, a clear name match comes first, then the usual place to check for that
+            # kind of issue.
             for finding in [*rules.findings, *ai_findings]:
                 if finding.components or finding.suggested_parts:
                     continue
                 if guess := locate_by_message(finding, request.model_context.parts, details):
                     finding.suggested_parts = [guess]
                     finding.limitations.append(
-                        "Debrief matched a location by name because AI did not place this "
-                        "issue. The physical association is not confirmed."
+                        "Debrief matched a location by name. The physical association is not "
+                        "confirmed."
                     )
                 elif places := locate_by_issue(finding, request.model_context.parts):
                     finding.suggested_parts = places
@@ -1082,6 +1086,7 @@ def process_analysis(
                 notable_total=digest.total if digest and not digest.keep_everything else 0,
                 notable_reviewed=ai_records if digest and not digest.keep_everything else 0,
                 ai_rejected_proposals=rejected_total,
+                read_in_full=source.status == "ready" and checked == source.sample_count,
                 limitations=sorted(limitations),
             ),
             provenance=Provenance(

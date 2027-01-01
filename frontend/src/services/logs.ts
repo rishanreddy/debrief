@@ -1,5 +1,5 @@
 import { z } from 'zod';
-import { evidenceSchema, importPageSchema, logImportSchema, recordPageSchema, signalPageSchema } from '../types/logs';
+import { evidenceSchema, importPageSchema, logImportSchema, recordPageSchema, signalPageSchema, stationLogsSchema } from '../types/logs';
 
 const base = '/api/v1/sessions';
 const errorSchema = z.object({ detail: z.string() });
@@ -41,6 +41,10 @@ export const logsApi = {
     data.append('dsevents', file);
     return request('/import/driver-station', logImportSchema, { method: 'POST', body: data, signal: AbortSignal.timeout(120_000) });
   },
+  station: (limit: number, signal: AbortSignal) => request(`/api/v1/station-logs?limit=${limit}`, stationLogsSchema, { signal }),
+  openStation: (name: string) => request('/api/v1/station-logs/open', logImportSchema, {
+    method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ name }), signal: AbortSignal.timeout(120_000),
+  }),
   sample: () => request('/sample', logImportSchema, { method: 'POST' }),
   cancel: (id: string) => request(`/${id}/cancel`, logImportSchema, { method: 'POST' }),
   retry: (id: string) => request(`/${id}/retry`, logImportSchema, { method: 'POST' }),

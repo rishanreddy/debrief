@@ -4,7 +4,7 @@ import type { APIRequestContext, Page } from '@playwright/test';
 import { z } from 'zod';
 import { analysisReportSchema } from '../src/types/analysis';
 import { headsetStatusSchema } from '../src/types/headset';
-import { logImportSchema } from '../src/types/logs';
+import { importPageSchema, logImportSchema } from '../src/types/logs';
 import { expect, sceneText, settled, test } from './browser';
 import { twoIssueEvents } from './events';
 import { installModel, resetModels } from './models';
@@ -63,6 +63,9 @@ test('one press opens a paired headset over USB, and the computer chooses what i
   expect((await request.post('/api/v1/model-assets', {
     multipart: { files: { name: 'Robot export.glb', mimeType: 'model/gltf-binary', buffer: model } },
   })).status()).toBe(201);
+  // A sample log kept from an earlier journey was checked against another robot, so opening it would check it again.
+  const kept = importPageSchema.parse(await (await request.get('/api/v1/sessions?limit=100')).json());
+  for (const log of kept.items) await expect.poll(async () => (await request.delete(`/api/v1/sessions/${log.id}`)).status()).toBe(204);
   const first = await checkedLog(request, 'sample');
   const second = await checkedLog(request, 'events');
   const firstTitle = first.findings[0]?.title ?? '';
